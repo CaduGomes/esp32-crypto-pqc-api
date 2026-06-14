@@ -1,0 +1,4 @@
+I (265) esp_image: segment 3: paddr=000f2f54 vaddr=40804b50 size=07714h ( 30484) load
+I (272) esp_image: segment 4: paddr=000fa670 vaddr=4080c270 size=070c0h ( 28864) load
+I (283) boot: Loaded app from partition at offset 0x10000
+I (284) boot: Disabling RNG early entropy source...

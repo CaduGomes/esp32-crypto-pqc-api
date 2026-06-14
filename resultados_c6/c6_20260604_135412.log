@@ -1,0 +1,172 @@
+I (265) esp_image: segment 3: paddr=000f2f58 vaddr=40804b90 size=076d4h ( 30420) load
+I (272) esp_image: segment 4: paddr=000fa634 vaddr=4080c270 size=181c0h ( 98752) load
+I (301) boot: Loaded app from partition at offset 0x10000
+I (301) boot: Disabling RNG early entropy source...
+I (311) cpu_start: Unicore app
+I (320) cpu_start: Pro cpu start user code
+I (320) cpu_start: cpu freq: 160000000 Hz
+I (320) app_init: Application information:
+I (321) app_init: Project name:     CryptoAPI
+I (324) app_init: App version:      85e4973-dirty
+I (328) app_init: Compile time:     Jun  4 2026 11:28:55
+I (333) app_init: ELF file SHA256:  869a924d9...
+I (338) app_init: ESP-IDF:          v5.5.1-dirty
+I (342) efuse_init: Min chip rev:     v0.0
+I (346) efuse_init: Max chip rev:     v0.99 
+I (350) efuse_init: Chip rev:         v0.1
+I (354) heap_init: Initializing. RAM available for dynamic allocation:
+I (361) heap_init: At 408256A0 len 00056F70 (347 KiB): RAM
+I (365) heap_init: At 4087C610 len 00002F54 (11 KiB): RAM
+I (370) heap_init: At 50000000 len 00003FE8 (15 KiB): RTCRAM
+I (377) spi_flash: detected chip: gd
+I (379) spi_flash: flash io: dio
+W (382) spi_flash: Detected size(8192k) larger than the size in the binary image header(2048k). Using the size in the binary image header.
+I (395) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (400) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (407) coexist: coex firmware version: b0bcc39
+I (411) coexist: coexist rom version 5b8dcfa
+I (419) main_task: Started on CPU0
+I (419) main_task: Calling app_main()
+I (419) CryptoTest: 
+=======================================================
+I (419) CryptoTest:   ESP32C6 Crypto Benchmark v2.2 - MEMORY CORRECTED    
+I (429) CryptoTest: =======================================================
+I (439) CryptoTest: Heap inicial: 253728 bytes
+I (439) CryptoTest: Iniciando em 5 segundos...
+I (5449) CryptoTest: 
+>>> FASE 1: PROFILING DE MEMÓRIA <<<
+I (5449) CryptoTest: ##PROGRESS## fase=1 cfg=1 total=28 name=MBEDTLS_RSA_2048_SHA256
+I (5449) CryptoTest: 
+=== PROFILING DE MEMÓRIA: MBEDTLS_RSA_2048_SHA256 ===
+I (5509) CryptoTest: Baseline - Heap livre: 253728 bytes, Stack HWM inicial: 100640 words (402560 bytes)
+I (5519) CryptoApiCommons: SUCCESS AT init
+I (5539) CryptoTest: Init - Heap: 836 bytes, Stack: 2096 bytes
+I (10949) CryptoApiCommons: 
+mbedtls_gen_keys time: 5404 ms
+I (10949) CryptoApiCommons: mbedtls_gen_keys memory: 3800 bytes
+I (10949) CryptoApiCommons: mbedtls_gen_keys clock cycle count: 396665863
+I (10959) CryptoApiCommons: SUCCESS AT gen_keys
+I (10979) CryptoTest: KeyGen - Heap: 3800 bytes, Stack: 0 bytes
+I (10989) CryptoApiCommons: 
+hash_message time: 0 ms
+I (10989) CryptoApiCommons: hash_message memory: 48 bytes
+I (11559) CryptoApiCommons: 
+mbedtls_sign time: 570 ms
+I (11559) CryptoApiCommons: mbedtls_sign memory: 7312 bytes
+I (11559) CryptoApiCommons: mbedtls_sign clock cycle count: 56693295
+I (11559) CryptoApiCommons: SUCCESS AT sign
+I (11589) CryptoTest: Sign - Heap: 7360 bytes, Stack: 0 bytes
+I (11599) CryptoApiCommons: 
+hash_message time: 0 ms
+I (11599) CryptoApiCommons: hash_message memory: 48 bytes
+I (11629) CryptoApiCommons: 
+mbedtls_verify time: 31 ms
+I (11629) CryptoApiCommons: mbedtls_verify memory: 2116 bytes
+I (11629) CryptoApiCommons: mbedtls_verify clock cycle count: 4917652
+I (11639) CryptoApiCommons: SUCCESS AT verify
+I (11659) CryptoTest: Verify - Heap: 5988 bytes, Stack: 0 bytes
+I (11659) CryptoTest: 
+=== RESULTADO FINAL ===
+I (11659) CryptoTest: FOOTPRINT DE MEMÓRIA:
+I (11659) CryptoTest:   Heap persistente:  3588 bytes
+I (11659) CryptoTest:   Stack pico usado:  2096 bytes
+I (11669) CryptoTest:   TOTAL:             5684 bytes
+I (11669) CryptoTest: 
+DETALHAMENTO POR FASE (heap delta):
+I (11679) CryptoTest:   Init:   836 bytes
+I (11679) CryptoTest:   KeyGen: 3800 bytes
+I (11689) CryptoTest:   Sign:   7360 bytes
+I (11689) CryptoTest:   Verify: 5988 bytes
+I (11689) MbedtlsModule: > mbedtls closed.
+I (11849) CryptoTest: ##PROGRESS## fase=1 cfg=2 total=28 name=MBEDTLS_RSA_2048_SHA512
+I (11849) CryptoTest: 
+=== PROFILING DE MEMÓRIA: MBEDTLS_RSA_2048_SHA512 ===
+I (11899) CryptoTest: Baseline - Heap livre: 253172 bytes, Stack HWM inicial: 100116 words (400464 bytes)
+I (11909) CryptoApiCommons: SUCCESS AT init
+I (11929) CryptoTest: Init - Heap: 368 bytes, Stack: 0 bytes
+I (17219) CryptoApiCommons: 
+mbedtls_gen_keys time: 5276 ms
+I (17219) CryptoApiCommons: mbedtls_gen_keys memory: 3664 bytes
+I (17219) CryptoApiCommons: mbedtls_gen_keys clock cycle count: 405648932
+I (17219) CryptoApiCommons: SUCCESS AT gen_keys
+I (17239) CryptoTest: KeyGen - Heap: 8652 bytes, Stack: 0 bytes
+I (17249) CryptoApiCommons: 
+hash_message time: 0 ms
+I (17249) CryptoApiCommons: hash_message memory: 80 bytes
+I (17819) CryptoApiCommons: 
+mbedtls_sign time: 572 ms
+I (17819) CryptoApiCommons: mbedtls_sign memory: 7312 bytes
+I (17819) CryptoApiCommons: mbedtls_sign clock cycle count: 57135144
+I (17829) CryptoApiCommons: SUCCESS AT sign
+I (17849) CryptoTest: Sign - Heap: 7392 bytes, Stack: 0 bytes
+I (17859) CryptoApiCommons: 
+hash_message time: 0 ms
+I (17859) CryptoApiCommons: hash_message memory: 80 bytes
+I (17889) CryptoApiCommons: 
+mbedtls_verify time: 31 ms
+I (17889) CryptoApiCommons: mbedtls_verify memory: 2116 bytes
+I (17889) CryptoApiCommons: mbedtls_verify clock cycle count: 4915208
+I (17899) CryptoApiCommons: SUCCESS AT verify
+I (17919) CryptoTest: Verify - Heap: 6020 bytes, Stack: 0 bytes
+I (17919) CryptoTest: 
+=== RESULTADO FINAL ===
+I (17919) CryptoTest: FOOTPRINT DE MEMÓRIA:
+I (17919) CryptoTest:   Heap persistente:  3028 bytes
+I (17919) CryptoTest:   Stack pico usado:  0 bytes
+I (17929) CryptoTest:   TOTAL:             3028 bytes
+I (17929) CryptoTest: 
+DETALHAMENTO POR FASE (heap delta):
+I (17939) CryptoTest:   Init:   368 bytes
+I (17939) CryptoTest:   KeyGen: 8652 bytes
+I (17939) CryptoTest:   Sign:   7392 bytes
+I (17949) CryptoTest:   Verify: 6020 bytes
+I (17949) MbedtlsModule: > mbedtls closed.
+I (18109) CryptoTest: ##PROGRESS## fase=1 cfg=3 total=28 name=MBEDTLS_RSA_4096_SHA256
+I (18109) CryptoTest: 
+=== PROFILING DE MEMÓRIA: MBEDTLS_RSA_4096_SHA256 ===
+I (18159) CryptoTest: Baseline - Heap livre: 253172 bytes, Stack HWM inicial: 100116 words (400464 bytes)
+I (18169) CryptoApiCommons: SUCCESS AT init
+I (18189) CryptoTest: Init - Heap: 368 bytes, Stack: 0 bytes
+I (108909) CryptoApiCommons: 
+mbedtls_gen_keys time: 90715 ms
+I (108909) CryptoApiCommons: mbedtls_gen_keys memory: 6988 bytes
+I (108909) CryptoApiCommons: mbedtls_gen_keys clock cycle count: 3787345466
+I (108919) CryptoApiCommons: SUCCESS AT gen_keys
+I (108939) CryptoTest: KeyGen - Heap: 8680 bytes, Stack: 0 bytes
+I (108949) CryptoApiCommons: 
+hash_message time: 0 ms
+I (108949) CryptoApiCommons: hash_message memory: 48 bytes
+I (115829) CryptoApiCommons: 
+mbedtls_sign time: 6879 ms
+I (115829) CryptoApiCommons: mbedtls_sign memory: 13856 bytes
+I (115829) CryptoApiCommons: mbedtls_sign clock cycle count: 1100669270
+I (115829) CryptoApiCommons: SUCCESS AT sign
+I (115859) CryptoTest: Sign - Heap: 13904 bytes, Stack: 0 bytes
+I (115869) CryptoApiCommons: 
+hash_message time: 0 ms
+I (115869) CryptoApiCommons: hash_message memory: 48 bytes
+I (115989) CryptoApiCommons: 
+mbedtls_verify time: 117 ms
+I (115989) CryptoApiCommons: mbedtls_verify memory: 4172 bytes
+I (115989) CryptoApiCommons: mbedtls_verify clock cycle count: 18629914
+I (115989) CryptoApiCommons: SUCCESS AT verify
+I (116009) CryptoTest: Verify - Heap: 11264 bytes, Stack: 0 bytes
+I (116009) CryptoTest: 
+=== RESULTADO FINAL ===
+I (116009) CryptoTest: FOOTPRINT DE MEMÓRIA:
+I (116009) CryptoTest:   Heap persistente:  5448 bytes
+I (116009) CryptoTest:   Stack pico usado:  0 bytes
+I (116019) CryptoTest:   TOTAL:             5448 bytes
+I (116019) CryptoTest: 
+DETALHAMENTO POR FASE (heap delta):
+I (116029) CryptoTest:   Init:   368 bytes
+I (116029) CryptoTest:   KeyGen: 8680 bytes
+I (116039) CryptoTest:   Sign:   13904 bytes
+I (116039) CryptoTest:   Verify: 11264 bytes
+I (116049) MbedtlsModule: > mbedtls closed.
+I (116199) CryptoTest: ##PROGRESS## fase=1 cfg=4 total=28 name=MBEDTLS_RSA_4096_SHA512
+I (116199) CryptoTest: 
+=== PROFILING DE MEMÓRIA: MBEDTLS_RSA_4096_SHA512 ===
+I (116249) CryptoTest: Baseline - Heap livre: 253172 bytes, Stack HWM inicial: 100116 words (400464 bytes)
+I (116259) CryptoApiCommons: SUCCESS AT init
+I (116279) CryptoTest: Init - Heap: 368 bytes, Stack: 0 bytes

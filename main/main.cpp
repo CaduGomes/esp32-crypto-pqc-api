@@ -21,9 +21,20 @@ static const char *TAG = "CryptoTest";
 
 #define MY_RSA_KEY_SIZE 2048
 #define MY_RSA_EXPONENT 65537
-#define NUM_KEY_GENERATIONS 10
-#define NUM_SIGN_TESTS 10
-#define NUM_VERIFY_TESTS 10
+
+#ifdef FAST_BENCH
+  #define NUM_KEY_GENERATIONS   2
+  #define NUM_SIGN_TESTS        2
+  #define NUM_VERIFY_TESTS      2
+  #define FAST_MAX_CONFIGS      4   // só as 4 primeiras configs
+  #define FAST_MAX_STRINGS      3   // só 3 tamanhos de mensagem (32, 64, 128 B)
+#else
+  #define NUM_KEY_GENERATIONS  10
+  #define NUM_SIGN_TESTS       10
+  #define NUM_VERIFY_TESTS     10
+  #define FAST_MAX_CONFIGS     INT_MAX
+  #define FAST_MAX_STRINGS     INT_MAX
+#endif
 
 CryptoAPI crypto_api;
 
@@ -346,11 +357,12 @@ void execute_silent_measurements(TestConfig* config) {
     
     // ========== FASE 1: GERAÇÃO DE CHAVES (10x) ==========
     for (int k = 0; k < NUM_KEY_GENERATIONS; k++) {
+        ESP_LOGI(TAG, "##KEYGEN## k=%d total=%d name=%s", k+1, NUM_KEY_GENERATIONS, config->name);
         if (k > 0) {
             crypto_api.close();
             heap_stabilize();
         }
-        
+
         start_measurement(&m);
         
         int ret = crypto_api.init(config->lib, config->algo, config->hash, 0);
@@ -372,7 +384,8 @@ void execute_silent_measurements(TestConfig* config) {
     }
     
     // ========== FASE 2: ASSINATURA E VERIFICAÇÃO ==========
-    for (int s = 0; s < NUM_TEST_STRINGS; s++) {
+    int num_strings = (NUM_TEST_STRINGS < FAST_MAX_STRINGS) ? NUM_TEST_STRINGS : FAST_MAX_STRINGS;
+    for (int s = 0; s < num_strings; s++) {
         const unsigned char* msg = (const unsigned char*)test_strings[s];
         size_t msg_len = test_string_sizes[s];
 
@@ -483,7 +496,8 @@ TimeStats calculate_stats(int64_t* values, int count) {
 // IMPRESSÃO DE RESULTADOS
 // ============================================================
 void print_all_results() {
-    int num_configs = sizeof(test_configs) / sizeof(TestConfig);
+    int all_configs = sizeof(test_configs) / sizeof(TestConfig);
+    int num_configs = (all_configs < FAST_MAX_CONFIGS) ? all_configs : FAST_MAX_CONFIGS;
     
     ESP_LOGI(TAG, "\n");
     ESP_LOGI(TAG, "=======================================================");
@@ -553,7 +567,8 @@ void print_all_results() {
         }
 
         // Sign/Verify por tamanho de string
-        for (int s = 0; s < NUM_TEST_STRINGS; s++) {
+        int num_strings = (NUM_TEST_STRINGS < FAST_MAX_STRINGS) ? NUM_TEST_STRINGS : FAST_MAX_STRINGS;
+        for (int s = 0; s < num_strings; s++) {
             // Primeira assinatura
             ESP_LOGI(TAG, "%s,Sign,%zu,First,0,%lld,%zu,%zu",
                      config->name,
@@ -603,23 +618,31 @@ void print_all_results() {
 // EXECUÇÃO COMPLETA DOS TESTES
 // ============================================================
 void perform_complete_tests() {
-    int num_configs = sizeof(test_configs) / sizeof(TestConfig);
-    
+    int all_configs = sizeof(test_configs) / sizeof(TestConfig);
+    int num_configs = (all_configs < FAST_MAX_CONFIGS) ? all_configs : FAST_MAX_CONFIGS;
+
     #define LED_PIN GPIO_NUM_8
     gpio_set_direction(LED_PIN, GPIO_MODE_OUTPUT);
-    
+
+#ifdef FAST_BENCH
+    ESP_LOGI(TAG, "*** FAST_BENCH: %d configs, %d keygens, %d strings ***",
+             num_configs, NUM_KEY_GENERATIONS, FAST_MAX_STRINGS);
+#endif
+
     // FASE 1: PERFIL DE MEMÓRIA
     ESP_LOGI(TAG, "\n>>> FASE 1: PROFILING DE MEMÓRIA <<<\n");
     for (int cfg = 0; cfg < num_configs; cfg++) {
+        ESP_LOGI(TAG, "##PROGRESS## fase=1 cfg=%d total=%d name=%s", cfg+1, num_configs, test_configs[cfg].name);
         gpio_set_level(LED_PIN, 1);
         execute_memory_profiling(&test_configs[cfg]);
         gpio_set_level(LED_PIN, 0);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
-    
+
     // FASE 2: MEDIÇÕES DE PERFORMANCE
     ESP_LOGI(TAG, "\n>>> FASE 2: MEDIÇÕES DE PERFORMANCE <<<\n");
     for (int cfg = 0; cfg < num_configs; cfg++) {
+        ESP_LOGI(TAG, "##PROGRESS## fase=2 cfg=%d total=%d name=%s", cfg+1, num_configs, test_configs[cfg].name);
         gpio_set_level(LED_PIN, cfg % 2);
         execute_silent_measurements(&test_configs[cfg]);
         vTaskDelay(pdMS_TO_TICKS(100));

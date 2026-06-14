@@ -768,7 +768,9 @@
 #define NO_WOLFSSL_ESP32_CRYPT_HASH_SHA384 /* no SHA384 HW on C6  */
 #define NO_WOLFSSL_ESP32_CRYPT_HASH_SHA512 /* no SHA512 HW on C6  */
 
-/*  #define NO_WOLFSSL_ESP32_CRYPT_AES             */
+/* No ROM-based HW AES on the ESP32-C6 in wolfSSL 5.7.4 (esp32_aes.c HW path
+ * is gated to CONFIG_IDF_TARGET_ESP32 only); use software AES here. */
+#define NO_WOLFSSL_ESP32_CRYPT_AES
 /*  #define NO_WOLFSSL_ESP32_CRYPT_RSA_PRI         */
 
 /* Keep MP_MUL and MULMOD enabled for better performance */

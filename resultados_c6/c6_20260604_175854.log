@@ -1,0 +1,366 @@
+I (320) esp_image: segment 3: paddr=0013a518 vaddr=40805f58 size=0630ch ( 25356) load
+I (326) esp_image: segment 4: paddr=0014082c vaddr=4080c270 size=078f8h ( 30968) load
+I (337) boot: Loaded app from partition at offset 0x10000
+I (338) boot: Disabling RNG early entropy source...
+I (348) cpu_start: Unicore app
+I (356) cpu_start: Pro cpu start user code
+I (356) cpu_start: cpu freq: 160000000 Hz
+I (357) app_init: Application information:
+I (357) app_init: Project name:     CryptoAPI
+I (360) app_init: App version:      2d98e9b-dirty
+I (365) app_init: Compile time:     Jun  4 2026 17:58:32
+I (370) app_init: ELF file SHA256:  cf772b0a5...
+I (374) app_init: ESP-IDF:          v5.5.1-dirty
+I (378) efuse_init: Min chip rev:     v0.0
+I (382) efuse_init: Max chip rev:     v0.99 
+I (386) efuse_init: Chip rev:         v0.1
+I (390) heap_init: Initializing. RAM available for dynamic allocation:
+I (397) heap_init: At 40814DE0 len 00067830 (414 KiB): RAM
+I (402) heap_init: At 4087C610 len 00002F54 (11 KiB): RAM
+I (407) heap_init: At 50000000 len 00003FE8 (15 KiB): RTCRAM
+I (413) spi_flash: detected chip: gd
+I (415) spi_flash: flash io: dio
+W (418) spi_flash: Detected size(8192k) larger than the size in the binary image header(2048k). Using the size in the binary image header.
+I (431) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (437) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (443) coexist: coex firmware version: b0bcc39
+I (448) coexist: coexist rom version 5b8dcfa
+I (458) main_task: Started on CPU0
+I (458) main_task: Calling app_main()
+I (458) BenchPQC: 
+=======================================================
+I (458) BenchPQC:   ESP32C6 PQC Benchmark — Apenas Pós-Quânticos        
+I (468) BenchPQC:   ML-DSA | Falcon | SPHINCS+ | SLH-DSA                
+I (478) BenchPQC: =======================================================
+I (478) BenchPQC: Heap inicial: 219104 bytes
+I (488) BenchPQC: Iniciando em 5 segundos...
+I (5488) BenchPQC: *** FAST_BENCH: 7 configs, 2 keygens, 2 strings ***
+I (5488) BenchPQC: 
+>>> FASE 1: PROFILING DE MEMÓRIA <<<
+I (5488) BenchPQC: ##PROGRESS## fase=1 cfg=1 total=7 name=LIBOQS_ML_DSA_44
+I (5488) BenchPQC: 
+=== PROFILING: LIBOQS_ML_DSA_44 ===
+I (5568) LiboqsModule: Initialized liboqs with ML-DSA-44
+I (7038) BenchPQC: Heap persistente: 3964 | Stack pico: 202864 | Total: 206828
+I (7038) BenchPQC: Tamanhos: sig=2420 | pubkey=1312 | privkey=2560
+I (7198) BenchPQC: ##PROGRESS## fase=1 cfg=2 total=7 name=LIBOQS_ML_DSA_65
+I (7198) BenchPQC: 
+=== PROFILING: LIBOQS_ML_DSA_65 ===
+I (7258) LiboqsModule: Initialized liboqs with ML-DSA-65
+I (9288) BenchPQC: Heap persistente: 6076 | Stack pico: 110592 | Total: 116668
+I (9288) BenchPQC: Tamanhos: sig=3309 | pubkey=1952 | privkey=4032
+I (9448) BenchPQC: ##PROGRESS## fase=1 cfg=3 total=7 name=LIBOQS_ML_DSA_87
+I (9448) BenchPQC: 
+=== PROFILING: LIBOQS_ML_DSA_87 ===
+I (9508) LiboqsModule: Initialized liboqs with ML-DSA-87
+I (12418) BenchPQC: Heap persistente: 7580 | Stack pico: 172032 | Total: 179612
+I (12418) BenchPQC: Tamanhos: sig=4627 | pubkey=2592 | privkey=4896
+I (12568) BenchPQC: ##PROGRESS## fase=1 cfg=4 total=7 name=LIBOQS_FALCON_512
+I (12568) BenchPQC: 
+=== PROFILING: LIBOQS_FALCON_512 ===
+I (12628) LiboqsModule: Initialized liboqs with Falcon-512
+I (25888) BenchPQC: Heap persistente: 2276 | Stack pico: 0 | Total: 2276
+I (25888) BenchPQC: Tamanhos: sig=752 | pubkey=897 | privkey=1281
+I (26038) BenchPQC: ##PROGRESS## fase=1 cfg=5 total=7 name=LIBOQS_FALCON_1024
+I (26038) BenchPQC: 
+=== PROFILING: LIBOQS_FALCON_1024 ===
+I (26098) LiboqsModule: Initialized liboqs with Falcon-1024
+I (54508) BenchPQC: Heap persistente: 4196 | Stack pico: 0 | Total: 4196
+I (54508) BenchPQC: Tamanhos: sig=1462 | pubkey=1793 | privkey=2305
+I (54658) BenchPQC: ##PROGRESS## fase=1 cfg=6 total=7 name=LIBOQS_FALCON_PADDED_512
+I (54658) BenchPQC: 
+=== PROFILING: LIBOQS_FALCON_PADDED_512 ===
+I (54718) LiboqsModule: Initialized liboqs with Falcon-padded-512
+I (58488) BenchPQC: Heap persistente: 2276 | Stack pico: 0 | Total: 2276
+I (58488) BenchPQC: Tamanhos: sig=666 | pubkey=897 | privkey=1281
+I (58638) BenchPQC: ##PROGRESS## fase=1 cfg=7 total=7 name=LIBOQS_FALCON_PADDED_1024
+I (58638) BenchPQC: 
+=== PROFILING: LIBOQS_FALCON_PADDED_1024 ===
+I (58698) LiboqsModule: Initialized liboqs with Falcon-padded-1024
+I (111848) BenchPQC: Heap persistente: 4196 | Stack pico: 0 | Total: 4196
+I (111848) BenchPQC: Tamanhos: sig=1280 | pubkey=1793 | privkey=2305
+I (111998) BenchPQC: 
+>>> FASE 2: PERFORMANCE <<<
+I (111998) BenchPQC: ##PROGRESS## fase=2 cfg=1 total=7 name=LIBOQS_ML_DSA_44
+I (111998) BenchPQC: ##KEYGEN## k=1 total=2 name=LIBOQS_ML_DSA_44
+I (112018) LiboqsModule: Initialized liboqs with ML-DSA-44
+I (112338) BenchPQC: ##KEYGEN## k=2 total=2 name=LIBOQS_ML_DSA_44
+I (112398) LiboqsModule: Initialized liboqs with ML-DSA-44
+I (116788) BenchPQC: ##PROGRESS## fase=2 cfg=2 total=7 name=LIBOQS_ML_DSA_65
+I (116788) BenchPQC: ##KEYGEN## k=1 total=2 name=LIBOQS_ML_DSA_65
+I (116798) LiboqsModule: Initialized liboqs with ML-DSA-65
+I (117358) BenchPQC: ##KEYGEN## k=2 total=2 name=LIBOQS_ML_DSA_65
+I (117418) LiboqsModule: Initialized liboqs with ML-DSA-65
+I (124618) BenchPQC: ##PROGRESS## fase=2 cfg=3 total=7 name=LIBOQS_ML_DSA_87
+I (124618) BenchPQC: ##KEYGEN## k=1 total=2 name=LIBOQS_ML_DSA_87
+I (124628) LiboqsModule: Initialized liboqs with ML-DSA-87
+I (125588) BenchPQC: ##KEYGEN## k=2 total=2 name=LIBOQS_ML_DSA_87
+I (125648) LiboqsModule: Initialized liboqs with ML-DSA-87
+I (138738) BenchPQC: ##PROGRESS## fase=2 cfg=4 total=7 name=LIBOQS_FALCON_512
+I (138738) BenchPQC: ##KEYGEN## k=1 total=2 name=LIBOQS_FALCON_512
+I (138748) LiboqsModule: Initialized liboqs with Falcon-512
+I (144118) BenchPQC: ##KEYGEN## k=2 total=2 name=LIBOQS_FALCON_512
+I (144178) LiboqsModule: Initialized liboqs with Falcon-512
+I (166518) BenchPQC: ##PROGRESS## fase=2 cfg=5 total=7 name=LIBOQS_FALCON_1024
+I (166518) BenchPQC: ##KEYGEN## k=1 total=2 name=LIBOQS_FALCON_1024
+I (166528) LiboqsModule: Initialized liboqs with Falcon-1024
+I (180248) BenchPQC: ##KEYGEN## k=2 total=2 name=LIBOQS_FALCON_1024
+I (180308) LiboqsModule: Initialized liboqs with Falcon-1024
+I (190078) BenchPQC: ##PROGRESS## fase=2 cfg=6 total=7 name=LIBOQS_FALCON_PADDED_512
+I (190078) BenchPQC: ##KEYGEN## k=1 total=2 name=LIBOQS_FALCON_PADDED_512
+I (190088) LiboqsModule: Initialized liboqs with Falcon-padded-512
+I (199038) BenchPQC: ##KEYGEN## k=2 total=2 name=LIBOQS_FALCON_PADDED_512
+I (199098) LiboqsModule: Initialized liboqs with Falcon-padded-512
+I (212338) BenchPQC: ##PROGRESS## fase=2 cfg=7 total=7 name=LIBOQS_FALCON_PADDED_1024
+I (212338) BenchPQC: ##KEYGEN## k=1 total=2 name=LIBOQS_FALCON_PADDED_1024
+I (212348) LiboqsModule: Initialized liboqs with Falcon-padded-1024
+I (228748) BenchPQC: ##KEYGEN## k=2 total=2 name=LIBOQS_FALCON_PADDED_1024
+I (228808) LiboqsModule: Initialized liboqs with Falcon-padded-1024
+I (270918) BenchPQC: 
+=======================================================
+I (270918) BenchPQC:      BENCHMARK PQC — RESULTADOS COMPLETOS             
+I (270918) BenchPQC: =======================================================
+I (270918) BenchPQC: 
+=======================================================
+I (270928) BenchPQC: Algoritmo: LIBOQS_ML_DSA_44
+I (270938) BenchPQC: =======================================================
+I (270938) BenchPQC: 
+--- ARTEFATOS ---
+I (270948) BenchPQC:   Assinatura:   2420 bytes
+I (270948) BenchPQC:   Chave pública:1312 bytes
+I (270948) BenchPQC:   Chave privada:2560 bytes
+I (270958) BenchPQC: 
+--- PERFIL DE MEMÓRIA ---
+I (270958) BenchPQC:   Heap persistente: 3964 bytes
+I (270968) BenchPQC:   Stack pico:       202864 bytes
+I (270968) BenchPQC:   TOTAL:            206828 bytes
+I (270978) BenchPQC:   (Init)  heap: 60  stack: 96
+I (270978) BenchPQC:   (KeyGen)heap: 4176  stack: 147600
+I (270988) BenchPQC:   (Sign)  heap: 544  stack: 55168
+I (270988) BenchPQC:   (Verify)heap: 544  stack: 0
+I (270998) BenchPQC: 
+--- KEYGEN (avg/min/max/std ms) ---
+I (270998) BenchPQC:   301.63 / 301.62 / 301.64 / 0.01
+I (271008) BenchPQC: 
+--- CSV DATA ---
+I (271008) BenchPQC: Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+I (271018) BenchPQC: LIBOQS_ML_DSA_44,KeyGen,0,Full,0,301636,4236,0
+I (271018) BenchPQC: LIBOQS_ML_DSA_44,KeyGen,0,Full,1,301622,4236,0
+I (271028) BenchPQC: LIBOQS_ML_DSA_44,Sign,32,First,0,418809,544,0
+I (271038) BenchPQC: LIBOQS_ML_DSA_44,Sign,32,Subsequent,1,506191,544,0
+I (271038) BenchPQC: LIBOQS_ML_DSA_44,Verify,32,First,0,290424,544,0
+I (271048) BenchPQC: LIBOQS_ML_DSA_44,Verify,32,Subsequent,1,290428,544,0
+I (271058) BenchPQC: LIBOQS_ML_DSA_44,Sign,64,First,0,1030380,544,0
+I (271058) BenchPQC: LIBOQS_ML_DSA_44,Sign,64,Subsequent,1,687349,544,0
+I (271068) BenchPQC: LIBOQS_ML_DSA_44,Verify,64,First,0,290426,544,0
+I (271068) BenchPQC: LIBOQS_ML_DSA_44,Verify,64,Subsequent,1,290432,544,0
+I (271078) BenchPQC: 
+=======================================================
+I (271088) BenchPQC: Algoritmo: LIBOQS_ML_DSA_65
+I (271088) BenchPQC: =======================================================
+I (271098) BenchPQC: 
+--- ARTEFATOS ---
+I (271098) BenchPQC:   Assinatura:   3309 bytes
+I (271108) BenchPQC:   Chave pública:1952 bytes
+I (271108) BenchPQC:   Chave privada:4032 bytes
+I (271108) BenchPQC: 
+--- PERFIL DE MEMÓRIA ---
+I (271118) BenchPQC:   Heap persistente: 6076 bytes
+I (271118) BenchPQC:   Stack pico:       110592 bytes
+I (271128) BenchPQC:   TOTAL:            116668 bytes
+I (271128) BenchPQC:   (Init)  heap: 60  stack: 0
+I (271138) BenchPQC:   (KeyGen)heap: 6288  stack: 34944
+I (271138) BenchPQC:   (Sign)  heap: 544  stack: 75648
+I (271148) BenchPQC:   (Verify)heap: 544  stack: 0
+I (271148) BenchPQC: 
+--- KEYGEN (avg/min/max/std ms) ---
+I (271158) BenchPQC:   546.77 / 546.77 / 546.78 / 0.01
+I (271158) BenchPQC: 
+--- CSV DATA ---
+I (271168) BenchPQC: Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+I (271168) BenchPQC: LIBOQS_ML_DSA_65,KeyGen,0,Full,0,546778,6348,0
+I (271178) BenchPQC: LIBOQS_ML_DSA_65,KeyGen,0,Full,1,546767,6348,0
+I (271188) BenchPQC: LIBOQS_ML_DSA_65,Sign,32,First,0,1614990,544,0
+I (271188) BenchPQC: LIBOQS_ML_DSA_65,Sign,32,Subsequent,1,865413,544,0
+I (271198) BenchPQC: LIBOQS_ML_DSA_65,Verify,32,First,0,507737,544,0
+I (271198) BenchPQC: LIBOQS_ML_DSA_65,Verify,32,Subsequent,1,507748,544,0
+I (271208) BenchPQC: LIBOQS_ML_DSA_65,Sign,64,First,0,656649,544,0
+I (271218) BenchPQC: LIBOQS_ML_DSA_65,Sign,64,Subsequent,1,1184834,544,0
+I (271218) BenchPQC: LIBOQS_ML_DSA_65,Verify,64,First,0,507739,544,0
+I (271228) BenchPQC: LIBOQS_ML_DSA_65,Verify,64,Subsequent,1,507750,544,0
+I (271238) BenchPQC: 
+=======================================================
+I (271238) BenchPQC: Algoritmo: LIBOQS_ML_DSA_87
+I (271248) BenchPQC: =======================================================
+I (271248) BenchPQC: 
+--- ARTEFATOS ---
+I (271258) BenchPQC:   Assinatura:   4627 bytes
+I (271258) BenchPQC:   Chave pública:2592 bytes
+I (271268) BenchPQC:   Chave privada:4896 bytes
+I (271268) BenchPQC: 
+--- PERFIL DE MEMÓRIA ---
+I (271268) BenchPQC:   Heap persistente: 7580 bytes
+I (271278) BenchPQC:   Stack pico:       172032 bytes
+I (271278) BenchPQC:   TOTAL:            179612 bytes
+I (271288) BenchPQC:   (Init)  heap: 60  stack: 0
+I (271288) BenchPQC:   (KeyGen)heap: 7792  stack: 71808
+I (271298) BenchPQC:   (Sign)  heap: 544  stack: 100224
+I (271298) BenchPQC:   (Verify)heap: 544  stack: 0
+I (271308) BenchPQC: 
+--- KEYGEN (avg/min/max/std ms) ---
+I (271308) BenchPQC:   944.49 / 940.22 / 948.77 / 4.27
+I (271318) BenchPQC: 
+--- CSV DATA ---
+I (271318) BenchPQC: Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+I (271328) BenchPQC: LIBOQS_ML_DSA_87,KeyGen,0,Full,0,948766,7852,0
+I (271328) BenchPQC: LIBOQS_ML_DSA_87,KeyGen,0,Full,1,940223,7852,0
+I (271338) BenchPQC: LIBOQS_ML_DSA_87,Sign,32,First,0,1257792,544,64
+I (271348) BenchPQC: LIBOQS_ML_DSA_87,Sign,32,Subsequent,1,4018983,544,0
+I (271348) BenchPQC: LIBOQS_ML_DSA_87,Verify,32,First,0,903733,544,0
+I (271358) BenchPQC: LIBOQS_ML_DSA_87,Verify,32,Subsequent,1,903737,544,0
+I (271368) BenchPQC: LIBOQS_ML_DSA_87,Sign,64,First,0,1548586,544,0
+I (271368) BenchPQC: LIBOQS_ML_DSA_87,Sign,64,Subsequent,1,1409448,544,0
+I (271378) BenchPQC: LIBOQS_ML_DSA_87,Verify,64,First,0,903733,544,0
+I (271378) BenchPQC: LIBOQS_ML_DSA_87,Verify,64,Subsequent,1,903737,544,0
+I (271388) BenchPQC: 
+=======================================================
+I (271398) BenchPQC: Algoritmo: LIBOQS_FALCON_512
+I (271398) BenchPQC: =======================================================
+I (271408) BenchPQC: 
+--- ARTEFATOS ---
+I (271408) BenchPQC:   Assinatura:   752 bytes
+I (271418) BenchPQC:   Chave pública:897 bytes
+I (271418) BenchPQC:   Chave privada:1281 bytes
+I (271428) BenchPQC: 
+--- PERFIL DE MEMÓRIA ---
+I (271428) BenchPQC:   Heap persistente: 2276 bytes
+I (271428) BenchPQC:   Stack pico:       0 bytes
+I (271438) BenchPQC:   TOTAL:            2276 bytes
+I (271438) BenchPQC:   (Init)  heap: 60  stack: 0
+I (271448) BenchPQC:   (KeyGen)heap: 2488  stack: 0
+I (271448) BenchPQC:   (Sign)  heap: 272  stack: 0
+I (271458) BenchPQC:   (Verify)heap: 272  stack: 0
+I (271458) BenchPQC: 
+--- KEYGEN (avg/min/max/std ms) ---
+I (271468) BenchPQC:   12667.21 / 5352.00 / 19982.42 / 7315.21
+I (271468) BenchPQC: 
+--- CSV DATA ---
+I (271478) BenchPQC: Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+I (271478) BenchPQC: LIBOQS_FALCON_512,KeyGen,0,Full,0,5352003,2548,0
+I (271488) BenchPQC: LIBOQS_FALCON_512,KeyGen,0,Full,1,19982425,2548,0
+I (271498) BenchPQC: LIBOQS_FALCON_512,Sign,32,First,0,477520,272,0
+I (271498) BenchPQC: LIBOQS_FALCON_512,Sign,32,Subsequent,1,477753,272,0
+I (271508) BenchPQC: LIBOQS_FALCON_512,Verify,32,First,0,36487,272,0
+I (271508) BenchPQC: LIBOQS_FALCON_512,Verify,32,Subsequent,1,36412,272,0
+I (271518) BenchPQC: LIBOQS_FALCON_512,Sign,64,First,0,480109,272,0
+I (271528) BenchPQC: LIBOQS_FALCON_512,Sign,64,Subsequent,1,477553,272,0
+I (271528) BenchPQC: LIBOQS_FALCON_512,Verify,64,First,0,36487,272,0
+I (271538) BenchPQC: LIBOQS_FALCON_512,Verify,64,Subsequent,1,36413,272,0
+I (271548) BenchPQC: 
+=======================================================
+I (271548) BenchPQC: Algoritmo: LIBOQS_FALCON_1024
+I (271558) BenchPQC: =======================================================
+I (271558) BenchPQC: 
+--- ARTEFATOS ---
+I (271568) BenchPQC:   Assinatura:   1462 bytes
+I (271568) BenchPQC:   Chave pública:1793 bytes
+I (271578) BenchPQC:   Chave privada:2305 bytes
+I (271578) BenchPQC: 
+--- PERFIL DE MEMÓRIA ---
+I (271588) BenchPQC:   Heap persistente: 4196 bytes
+I (271588) BenchPQC:   Stack pico:       0 bytes
+I (271588) BenchPQC:   TOTAL:            4196 bytes
+I (271598) BenchPQC:   (Init)  heap: 60  stack: 0
+I (271598) BenchPQC:   (KeyGen)heap: 4408  stack: 0
+I (271608) BenchPQC:   (Sign)  heap: 272  stack: 0
+I (271608) BenchPQC:   (Verify)heap: 272  stack: 0
+I (271618) BenchPQC: 
+--- KEYGEN (avg/min/max/std ms) ---
+I (271618) BenchPQC:   9397.58 / 5092.54 / 13702.62 / 4305.04
+I (271628) BenchPQC: 
+--- CSV DATA ---
+I (271628) BenchPQC: Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+I (271638) BenchPQC: LIBOQS_FALCON_1024,KeyGen,0,Full,0,13702622,4468,0
+I (271648) BenchPQC: LIBOQS_FALCON_1024,KeyGen,0,Full,1,5092537,4468,0
+I (271648) BenchPQC: LIBOQS_FALCON_1024,Sign,32,First,0,1022401,272,0
+I (271658) BenchPQC: LIBOQS_FALCON_1024,Sign,32,Subsequent,1,1020583,272,0
+I (271658) BenchPQC: LIBOQS_FALCON_1024,Verify,32,First,0,67198,272,0
+I (271668) BenchPQC: LIBOQS_FALCON_1024,Verify,32,Subsequent,1,67109,272,0
+I (271678) BenchPQC: LIBOQS_FALCON_1024,Sign,64,First,0,1026416,272,0
+I (271678) BenchPQC: LIBOQS_FALCON_1024,Sign,64,Subsequent,1,1025337,272,0
+I (271688) BenchPQC: LIBOQS_FALCON_1024,Verify,64,First,0,67200,272,0
+I (271698) BenchPQC: LIBOQS_FALCON_1024,Verify,64,Subsequent,1,67111,272,0
+I (271698) BenchPQC: 
+=======================================================
+I (271708) BenchPQC: Algoritmo: LIBOQS_FALCON_PADDED_512
+I (271708) BenchPQC: =======================================================
+I (271718) BenchPQC: 
+--- ARTEFATOS ---
+I (271728) BenchPQC:   Assinatura:   666 bytes
+I (271728) BenchPQC:   Chave pública:897 bytes
+I (271728) BenchPQC:   Chave privada:1281 bytes
+I (271738) BenchPQC: 
+--- PERFIL DE MEMÓRIA ---
+I (271738) BenchPQC:   Heap persistente: 2276 bytes
+I (271748) BenchPQC:   Stack pico:       0 bytes
+I (271748) BenchPQC:   TOTAL:            2276 bytes
+I (271758) BenchPQC:   (Init)  heap: 60  stack: 0
+I (271758) BenchPQC:   (KeyGen)heap: 2488  stack: 0
+I (271758) BenchPQC:   (Sign)  heap: 272  stack: 0
+I (271768) BenchPQC:   (Verify)heap: 272  stack: 0
+I (271768) BenchPQC: 
+--- KEYGEN (avg/min/max/std ms) ---
+I (271778) BenchPQC:   9908.03 / 8935.51 / 10880.56 / 972.53
+I (271778) BenchPQC: 
+--- CSV DATA ---
+I (271788) BenchPQC: Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+I (271798) BenchPQC: LIBOQS_FALCON_PADDED_512,KeyGen,0,Full,0,8935506,2548,0
+I (271798) BenchPQC: LIBOQS_FALCON_PADDED_512,KeyGen,0,Full,1,10880562,2548,0
+I (271808) BenchPQC: LIBOQS_FALCON_PADDED_512,Sign,32,First,0,479811,272,0
+I (271818) BenchPQC: LIBOQS_FALCON_PADDED_512,Sign,32,Subsequent,1,478626,272,0
+I (271818) BenchPQC: LIBOQS_FALCON_PADDED_512,Verify,32,First,0,36484,272,0
+I (271828) BenchPQC: LIBOQS_FALCON_PADDED_512,Verify,32,Subsequent,1,36414,272,0
+I (271838) BenchPQC: LIBOQS_FALCON_PADDED_512,Sign,64,First,0,477729,272,0
+I (271838) BenchPQC: LIBOQS_FALCON_PADDED_512,Sign,64,Subsequent,1,478196,272,0
+I (271848) BenchPQC: LIBOQS_FALCON_PADDED_512,Verify,64,First,0,36485,272,0
+I (271858) BenchPQC: LIBOQS_FALCON_PADDED_512,Verify,64,Subsequent,1,36416,272,0
+I (271858) BenchPQC: 
+=======================================================
+I (271868) BenchPQC: Algoritmo: LIBOQS_FALCON_PADDED_1024
+I (271878) BenchPQC: =======================================================
+I (271878) BenchPQC: 
+--- ARTEFATOS ---
+I (271888) BenchPQC:   Assinatura:   1280 bytes
+I (271888) BenchPQC:   Chave pública:1793 bytes
+I (271898) BenchPQC:   Chave privada:2305 bytes
+I (271898) BenchPQC: 
+--- PERFIL DE MEMÓRIA ---
+I (271898) BenchPQC:   Heap persistente: 4196 bytes
+I (271908) BenchPQC:   Stack pico:       0 bytes
+I (271908) BenchPQC:   TOTAL:            4196 bytes
+I (271918) BenchPQC:   (Init)  heap: 60  stack: 0
+I (271918) BenchPQC:   (KeyGen)heap: 4408  stack: 0
+I (271928) BenchPQC:   (Sign)  heap: 272  stack: 0
+I (271928) BenchPQC:   (Verify)heap: 272  stack: 0
+I (271938) BenchPQC: 
+--- KEYGEN (avg/min/max/std ms) ---
+I (271938) BenchPQC:   26409.40 / 16385.22 / 36433.58 / 10024.18
+I (271948) BenchPQC: 
+--- CSV DATA ---
+I (271948) BenchPQC: Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+I (271958) BenchPQC: LIBOQS_FALCON_PADDED_1024,KeyGen,0,Full,0,16385216,4468,0
+I (271968) BenchPQC: LIBOQS_FALCON_PADDED_1024,KeyGen,0,Full,1,36433583,4468,0
+I (271968) BenchPQC: LIBOQS_FALCON_PADDED_1024,Sign,32,First,0,1023782,272,0
+I (271978) BenchPQC: LIBOQS_FALCON_PADDED_1024,Sign,32,Subsequent,1,1022506,272,0
+I (271988) BenchPQC: LIBOQS_FALCON_PADDED_1024,Verify,32,First,0,67233,272,0
+I (271988) BenchPQC: LIBOQS_FALCON_PADDED_1024,Verify,32,Subsequent,1,67136,272,0
+I (271998) BenchPQC: LIBOQS_FALCON_PADDED_1024,Sign,64,First,0,1024101,272,0
+I (272008) BenchPQC: LIBOQS_FALCON_PADDED_1024,Sign,64,Subsequent,1,1023836,272,0
+I (272008) BenchPQC: LIBOQS_FALCON_PADDED_1024,Verify,64,First,0,67237,272,0
+I (272018) BenchPQC: LIBOQS_FALCON_PADDED_1024,Verify,64,Subsequent,1,67140,272,0
+I (272028) BenchPQC: 
+=======================================================
+I (272028) BenchPQC:              FIM DO BENCHMARK PQC                     
+I (272038) BenchPQC: =======================================================
+I (272048) BenchPQC: 
+*** BENCHMARK FINALIZADO ***

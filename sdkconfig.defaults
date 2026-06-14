@@ -7,8 +7,8 @@ CONFIG_MBEDTLS_SHA3_C=y
 # Aumentar o timeout do Task Watchdog para 60 segundos (necessário para SLH-DSA)
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=60
 
-# Aumentar a pilha da tarefa principal para 100KB (Necessário para ML-DSA/Dilithium que usa muita pilha)
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=102400
+# Aumentar a pilha da tarefa principal para 200KB (ML-DSA-87/sign aloca ~122KB de locais na stack)
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=204800
 
 # Aumentar a pilha do ISR do sistema para evitar estouro em operações criptográficas intensas
 CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096

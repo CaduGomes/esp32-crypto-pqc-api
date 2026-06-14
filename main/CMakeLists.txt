@@ -44,9 +44,20 @@ if( EXISTS "${CMAKE_HOME_DIRECTORY}/components/wolfssl/" AND EXISTS "$ENV{IDF_PA
 endif()
 
 ## register_component()
-idf_component_register(SRCS main.cpp
-                       INCLUDE_DIRS "."
-                                    )
+if(DEFINED ENV{PQC_BENCH})
+    message(STATUS "PQC_BENCH ativado: compilando bench_pqc.cpp")
+    idf_component_register(SRCS bench_pqc.cpp
+                           INCLUDE_DIRS ".")
+else()
+    idf_component_register(SRCS main.cpp
+                           INCLUDE_DIRS ".")
+endif()
+
+# Modo rápido: FAST_BENCH=1 idf.py build
+if(DEFINED ENV{FAST_BENCH})
+    message(STATUS "FAST_BENCH ativado: iterações e configs reduzidos")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE FAST_BENCH=1)
+endif()
 
 #
 # LIBWOLFSSL_SAVE_INFO(VAR_OUPUT THIS_VAR VAR_RESULT)

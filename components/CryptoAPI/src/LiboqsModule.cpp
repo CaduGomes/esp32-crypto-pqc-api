@@ -26,23 +26,111 @@ int LiboqsModule::init(Algorithms algorithm, Hashes hash, size_t length_of_shake
     const char *alg_name = nullptr;
     switch (algorithm)
     {
+    // Backwards-compat generics (maps to smallest/fastest variant)
     case SPHINCS_PLUS_SHA2:
+    case SPHINCS_SHA2_128F:
         alg_name = OQS_SIG_alg_sphincs_sha2_128f_simple;
         break;
     case SPHINCS_PLUS_SHAKE:
+    case SPHINCS_SHAKE_128F:
         alg_name = OQS_SIG_alg_sphincs_shake_128f_simple;
         break;
     case ML_DSA:
+    case ML_DSA_44:
         alg_name = OQS_SIG_alg_ml_dsa_44;
         break;
     case FALCON:
+    case FALCON_512:
         alg_name = OQS_SIG_alg_falcon_512;
         break;
     case SLH_DSA_SHA2:
+    case SLH_DSA_SHA2_128F:
         alg_name = OQS_SIG_alg_slh_dsa_pure_sha2_128f;
         break;
     case SLH_DSA_SHAKE:
+    case SLH_DSA_SHAKE_128F:
         alg_name = OQS_SIG_alg_slh_dsa_pure_shake_128f;
+        break;
+    // ML-DSA variants
+    case ML_DSA_65:
+        alg_name = OQS_SIG_alg_ml_dsa_65;
+        break;
+    case ML_DSA_87:
+        alg_name = OQS_SIG_alg_ml_dsa_87;
+        break;
+    // Falcon variants
+    case FALCON_1024:
+        alg_name = OQS_SIG_alg_falcon_1024;
+        break;
+    case FALCON_PADDED_512:
+        alg_name = OQS_SIG_alg_falcon_padded_512;
+        break;
+    case FALCON_PADDED_1024:
+        alg_name = OQS_SIG_alg_falcon_padded_1024;
+        break;
+    // SPHINCS+ SHA2 variants
+    case SPHINCS_SHA2_128S:
+        alg_name = OQS_SIG_alg_sphincs_sha2_128s_simple;
+        break;
+    case SPHINCS_SHA2_192F:
+        alg_name = OQS_SIG_alg_sphincs_sha2_192f_simple;
+        break;
+    case SPHINCS_SHA2_192S:
+        alg_name = OQS_SIG_alg_sphincs_sha2_192s_simple;
+        break;
+    case SPHINCS_SHA2_256F:
+        alg_name = OQS_SIG_alg_sphincs_sha2_256f_simple;
+        break;
+    case SPHINCS_SHA2_256S:
+        alg_name = OQS_SIG_alg_sphincs_sha2_256s_simple;
+        break;
+    // SPHINCS+ SHAKE variants
+    case SPHINCS_SHAKE_128S:
+        alg_name = OQS_SIG_alg_sphincs_shake_128s_simple;
+        break;
+    case SPHINCS_SHAKE_192F:
+        alg_name = OQS_SIG_alg_sphincs_shake_192f_simple;
+        break;
+    case SPHINCS_SHAKE_192S:
+        alg_name = OQS_SIG_alg_sphincs_shake_192s_simple;
+        break;
+    case SPHINCS_SHAKE_256F:
+        alg_name = OQS_SIG_alg_sphincs_shake_256f_simple;
+        break;
+    case SPHINCS_SHAKE_256S:
+        alg_name = OQS_SIG_alg_sphincs_shake_256s_simple;
+        break;
+    // SLH-DSA SHA2 variants
+    case SLH_DSA_SHA2_128S:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_sha2_128s;
+        break;
+    case SLH_DSA_SHA2_192F:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_sha2_192f;
+        break;
+    case SLH_DSA_SHA2_192S:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_sha2_192s;
+        break;
+    case SLH_DSA_SHA2_256F:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_sha2_256f;
+        break;
+    case SLH_DSA_SHA2_256S:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_sha2_256s;
+        break;
+    // SLH-DSA SHAKE variants
+    case SLH_DSA_SHAKE_128S:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_shake_128s;
+        break;
+    case SLH_DSA_SHAKE_192F:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_shake_192f;
+        break;
+    case SLH_DSA_SHAKE_192S:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_shake_192s;
+        break;
+    case SLH_DSA_SHAKE_256F:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_shake_256f;
+        break;
+    case SLH_DSA_SHAKE_256S:
+        alg_name = OQS_SIG_alg_slh_dsa_pure_shake_256s;
         break;
     default:
         ESP_LOGE(TAG, "Unknown algorithm for Liboqs");
