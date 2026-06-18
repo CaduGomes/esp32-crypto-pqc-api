@@ -59,6 +59,12 @@ if(DEFINED ENV{FAST_BENCH})
     target_compile_definitions(${COMPONENT_LIB} PRIVATE FAST_BENCH=1)
 endif()
 
+# N customizável (default 10, ver bench_pqc.cpp): PQC_N=20 idf.py build
+if(DEFINED ENV{PQC_N})
+    message(STATUS "PQC_N=$ENV{PQC_N} (override do número de iterações)")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQC_N=$ENV{PQC_N})
+endif()
+
 #
 # LIBWOLFSSL_SAVE_INFO(VAR_OUPUT THIS_VAR VAR_RESULT)
 #

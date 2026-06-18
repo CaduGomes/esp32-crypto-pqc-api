@@ -26,15 +26,21 @@ static const char *TAG = "BenchPQC";
 // SLH-DSA e SPHINCS+ 256-bit podem levar >60 s por assinatura.
 // ============================================================
 #ifdef FAST_BENCH
+  // Smoke test rápido: mesmos algoritmos/tamanhos do full, só com N=2.
+  // O array pqc_configs[] já está curado ao escopo, então não precisa limitar.
   #define NUM_KEY_GENERATIONS  2
   #define NUM_SIGN_TESTS       2
   #define NUM_VERIFY_TESTS     2
-  #define FAST_MAX_CONFIGS     7    // ML-DSA (3) + Falcon (4)
-  #define FAST_MAX_STRINGS     2    // 32 e 64 bytes
+  #define FAST_MAX_CONFIGS     INT_MAX
+  #define FAST_MAX_STRINGS     INT_MAX
 #else
-  #define NUM_KEY_GENERATIONS  5
-  #define NUM_SIGN_TESTS       5
-  #define NUM_VERIFY_TESTS     5
+  // PQC_N customiza o N (default 10); ver PQC_N=20/30 no Makefile.
+  #ifndef PQC_N
+    #define PQC_N 10
+  #endif
+  #define NUM_KEY_GENERATIONS  PQC_N
+  #define NUM_SIGN_TESTS       PQC_N
+  #define NUM_VERIFY_TESTS     PQC_N
   #define FAST_MAX_CONFIGS     INT_MAX
   #define FAST_MAX_STRINGS     INT_MAX
 #endif
@@ -128,49 +134,24 @@ typedef struct {
 // ============================================================
 // CONFIGURAÇÕES PQC
 // ============================================================
+// ============================================================
+// Escopo da tese: 3 algoritmos-núcleo (Nível 1 NIST) + 3 exploratórios
+// (Níveis 3/5). Os demais (Falcon padded, SPHINCS+/SLH-DSA 192/256 e a
+// variante 's') ficam FORA por tempo de execução proibitivo (sign de
+// minutos) — o array completo está no histórico do git. Para reativar,
+// basta acrescentar a linha do algoritmo desejado aqui.
+// Ordem: núcleo primeiro (se a coleta for interrompida, o essencial já saiu).
+// ============================================================
 TestConfig pqc_configs[] = {
-    // ── ML-DSA (NIST FIPS 204 / Dilithium) ──────────────────
-    {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_44,  "LIBOQS_ML_DSA_44"},
-    {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_65,  "LIBOQS_ML_DSA_65"},
-    {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_87,  "LIBOQS_ML_DSA_87"},
-
-    // ── Falcon (NIST FIPS 206) ────────────────────────────────
-    {Libraries::LIBOQS_LIB, Algorithms::FALCON_512,         "LIBOQS_FALCON_512"},
-    {Libraries::LIBOQS_LIB, Algorithms::FALCON_1024,        "LIBOQS_FALCON_1024"},
-    {Libraries::LIBOQS_LIB, Algorithms::FALCON_PADDED_512,  "LIBOQS_FALCON_PADDED_512"},
-    {Libraries::LIBOQS_LIB, Algorithms::FALCON_PADDED_1024, "LIBOQS_FALCON_PADDED_1024"},
-
-    // ── SPHINCS+ SHA2 (hash-based, referência pré-padrão) ────
+    // ── Núcleo — Nível 1 NIST (comparação direta com o baseline clássico) ──
+    {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_44,         "LIBOQS_ML_DSA_44"},
+    {Libraries::LIBOQS_LIB, Algorithms::FALCON_512,        "LIBOQS_FALCON_512"},
     {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_128F, "LIBOQS_SPHINCS_SHA2_128F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_128S, "LIBOQS_SPHINCS_SHA2_128S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_192F, "LIBOQS_SPHINCS_SHA2_192F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_192S, "LIBOQS_SPHINCS_SHA2_192S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_256F, "LIBOQS_SPHINCS_SHA2_256F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_256S, "LIBOQS_SPHINCS_SHA2_256S"},
 
-    // ── SPHINCS+ SHAKE ────────────────────────────────────────
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHAKE_128F, "LIBOQS_SPHINCS_SHAKE_128F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHAKE_128S, "LIBOQS_SPHINCS_SHAKE_128S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHAKE_192F, "LIBOQS_SPHINCS_SHAKE_192F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHAKE_192S, "LIBOQS_SPHINCS_SHAKE_192S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHAKE_256F, "LIBOQS_SPHINCS_SHAKE_256F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHAKE_256S, "LIBOQS_SPHINCS_SHAKE_256S"},
-
-    // ── SLH-DSA SHA2 (NIST FIPS 205) ─────────────────────────
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_128F, "LIBOQS_SLH_DSA_SHA2_128F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_128S, "LIBOQS_SLH_DSA_SHA2_128S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_192F, "LIBOQS_SLH_DSA_SHA2_192F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_192S, "LIBOQS_SLH_DSA_SHA2_192S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_256F, "LIBOQS_SLH_DSA_SHA2_256F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_256S, "LIBOQS_SLH_DSA_SHA2_256S"},
-
-    // ── SLH-DSA SHAKE (NIST FIPS 205) ────────────────────────
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHAKE_128F, "LIBOQS_SLH_DSA_SHAKE_128F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHAKE_128S, "LIBOQS_SLH_DSA_SHAKE_128S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHAKE_192F, "LIBOQS_SLH_DSA_SHAKE_192F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHAKE_192S, "LIBOQS_SLH_DSA_SHAKE_192S"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHAKE_256F, "LIBOQS_SLH_DSA_SHAKE_256F"},
-    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHAKE_256S, "LIBOQS_SLH_DSA_SHAKE_256S"},
+    // ── Exploratório — Níveis 3/5 (escalonamento opcional) ──
+    {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_65,   "LIBOQS_ML_DSA_65"},
+    {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_87,   "LIBOQS_ML_DSA_87"},
+    {Libraries::LIBOQS_LIB, Algorithms::FALCON_1024, "LIBOQS_FALCON_1024"},
 };
 
 static void heap_stabilize() {

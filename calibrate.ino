@@ -259,17 +259,24 @@ void measureBaseline() {
     delay(2000);
     
     float sumCurrent = 0;
-    int samples = 100;
-    
-    for(int i = 0; i < samples; i++) {
+    int validSamples = 0;
+    const int targetSamples = 100;
+
+    // Acumula apenas leituras com conversão pronta e divide pela contagem REAL.
+    // Cada conversão leva ~35 ms (setAverage(16) x 1100 us bus+shunt); um loop com
+    // delay fixo menor que isso, dividindo por uma contagem fixa, subestimaria o
+    // baseline (era o bug: ~28/100 leituras válidas -> baseline ~3,5x menor).
+    while(validSamples < targetSamples) {
         if(INA.isConversionReady()) {
             sumCurrent += getCorrectedCurrent();
+            validSamples++;
         }
-        delay(10);
+        delay(2);
     }
-    
-    baselineCurrent = sumCurrent / samples;
-    Serial.printf("✅ Corrente baseline: %.2f mA\n", baselineCurrent);
+
+    baselineCurrent = sumCurrent / validSamples;
+    Serial.printf("✅ Corrente baseline: %.2f mA (%d amostras válidas)\n",
+                  baselineCurrent, validSamples);
 }
 
 void testWithResistor() {
