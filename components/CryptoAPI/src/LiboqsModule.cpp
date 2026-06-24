@@ -1,15 +1,82 @@
 #include "LiboqsModule.h"
 #include "esp_log.h"
 #include "mbedtls/base64.h"
+#include "mbedtls/ctr_drbg.h"
 #include "esp_random.h"
 #include "oqs/rand.h"
 #include <string.h>
 
 static const char *TAG = "LiboqsModule";
 
+// ============================================================
+// RNG da liboqs — reprodutibilidade (item T4/seed da dissertação)
+//
+// Por padrão usamos um CTR_DRBG (mbedTLS) semeado com uma semente FIXA por
+// execução: o stream é determinístico e reprodutível run-a-run, mas é semeado
+// UMA ÚNICA VEZ e consumido continuamente — nunca reinicializado por operação.
+// Isso é essencial: se a semente fosse resetada a cada Sign, todo Sign da mesma
+// mensagem/chave seria idêntico (CV=0) e a CAUDA do rejection sampling do
+// ML-DSA / da gaussiana do Falcon desapareceria. Semeando uma vez, cada
+// operação consome um trecho distinto do stream → a variância é preservada, e
+// a execução inteira continua reprodutível (mesma semente ⇒ mesma sequência).
+//
+// Defina -DLIBOQS_HW_RNG=1 para voltar ao RNG de hardware (esp_fill_random),
+// não-determinístico. A semente é configurável por -DPQC_RNG_SEED=<inteiro> e é
+// registrada no log pelo bench (##RNG_SEED##) via liboqs_rng_seed_value().
+// ============================================================
+#ifndef PQC_RNG_SEED
+#define PQC_RNG_SEED 20260623u
+#endif
+
+static uint32_t g_pqc_rng_seed = (uint32_t)PQC_RNG_SEED;
+
+#ifndef LIBOQS_HW_RNG
+static mbedtls_ctr_drbg_context g_drbg;
+static uint32_t g_lcg_state;
+static bool g_drbg_ready = false;
+
+// Fonte de "entropia" determinística (LCG) usada APENAS para semear o CTR_DRBG.
+// O CTR_DRBG (AES-CTR) faz o whitening → o stream entregue à liboqs é
+// estatisticamente uniforme, como o RNG de HW, porém reprodutível.
+static int pqc_fixed_entropy(void *ctx, unsigned char *buf, size_t len)
+{
+    uint32_t *st = (uint32_t *)ctx;
+    for (size_t i = 0; i < len; i++) {
+        *st = (*st) * 1664525u + 1013904223u;
+        buf[i] = (unsigned char)((*st) >> 24);
+    }
+    return 0;
+}
+
+static void pqc_drbg_init()
+{
+    g_lcg_state = g_pqc_rng_seed;
+    mbedtls_ctr_drbg_init(&g_drbg);
+    const unsigned char pers[] = "ESP32C6-PQC-TCC";
+    mbedtls_ctr_drbg_seed(&g_drbg, pqc_fixed_entropy, &g_lcg_state, pers, sizeof(pers) - 1);
+    g_drbg_ready = true;
+}
+#endif
+
 static void oqs_esp32_randombytes(uint8_t *random_array, size_t bytes_to_read)
 {
+#ifdef LIBOQS_HW_RNG
     esp_fill_random(random_array, bytes_to_read);
+#else
+    if (!g_drbg_ready) pqc_drbg_init();   // semeia UMA vez por execução
+    mbedtls_ctr_drbg_random(&g_drbg, random_array, bytes_to_read);
+#endif
+}
+
+// Acessores para o bench registrar a configuração de RNG no log.
+unsigned long liboqs_rng_seed_value(void) { return (unsigned long)g_pqc_rng_seed; }
+const char *liboqs_rng_mode(void)
+{
+#ifdef LIBOQS_HW_RNG
+    return "HW_esp_fill_random_nondeterministic";
+#else
+    return "CTR_DRBG_seeded_deterministic";
+#endif
 }
 
 LiboqsModule::LiboqsModule(CryptoApiCommons &commons) : commons(commons), sig_ctx(nullptr), public_key(nullptr), secret_key(nullptr)

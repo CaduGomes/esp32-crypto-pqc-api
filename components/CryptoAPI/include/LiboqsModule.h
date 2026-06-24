@@ -4,6 +4,11 @@
 #include "ICryptoModule.h"
 #include <oqs/oqs.h>
 
+// Configuração do RNG da liboqs (ver LiboqsModule.cpp). Registradas no log pelo
+// bench (##RNG_SEED##) para reprodutibilidade.
+unsigned long liboqs_rng_seed_value(void);
+const char *liboqs_rng_mode(void);
+
 class LiboqsModule : public ICryptoModule
 {
 public:

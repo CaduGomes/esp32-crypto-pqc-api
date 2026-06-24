@@ -10,6 +10,7 @@
 #include <esp_task_wdt.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <freertos/idf_additions.h>   // pxTaskGetStackStart
 #include <esp_timer.h>
 #include <esp_heap_caps.h>
 #include <string.h>
@@ -54,12 +55,28 @@ typedef struct {
     int64_t time_end;
 } MemoryMeasurement;
 
+// Reset do high-water-mark de stack: uxTaskGetStackHighWaterMark() é cumulativo
+// desde o início da task e nunca reseta, fazendo a stack/op medir ~0. Repintamos
+// a região LIVRE da stack (abaixo do frame atual) com o padrão 0xA5 do FreeRTOS
+// para "zerar" o watermark e medir o pico de CADA operação. Stack descendente:
+// pxTaskGetStackStart() é o endereço mais baixo. Piso sistemático ~GUARD bytes.
+#define STACK_FILL_BYTE   0xA5u
+#define STACK_PAINT_GUARD 256
+
 // Função para iniciar medição
 static inline void start_measurement(MemoryMeasurement* m) {
     heap_caps_check_integrity_all(true);
     vTaskDelay(pdMS_TO_TICKS(10));
 
-    // Captura stack HWM antes da operação
+    // Reseta o watermark repintando a região livre da stack
+    {
+        uint8_t *stack_start = pxTaskGetStackStart(NULL);
+        uint8_t *paint_top   = (uint8_t *)__builtin_frame_address(0) - STACK_PAINT_GUARD;
+        if (paint_top > stack_start)
+            memset(stack_start, STACK_FILL_BYTE, (size_t)(paint_top - stack_start));
+    }
+
+    // Captura stack HWM antes da operação (logo após repintar)
     m->stack_hwm_before = uxTaskGetStackHighWaterMark(NULL);
 
     // Inicia monitoramento local (reseta o contador de mínimo)
@@ -87,10 +104,11 @@ static inline void end_measurement(MemoryMeasurement* m) {
     m->heap_used = (m->heap_before > m->heap_after) ?
                    (m->heap_before - m->heap_after) : 0;
 
-    // Calcula stack usado (menor HWM = mais stack usado)
-    // Convertendo de words (4 bytes) para bytes
+    // Calcula stack usado (menor HWM = mais stack usado).
+    // UNIDADE: StackType_t = uint8_t (1 byte) no ESP-IDF, logo o HWM já vem em
+    // BYTES — NÃO multiplicar por 4 (o antigo "* 4" inflava 4× o valor).
     m->stack_used = (m->stack_hwm_before > m->stack_hwm_after) ?
-                    (m->stack_hwm_before - m->stack_hwm_after) * 4 : 0;
+                    (size_t)(m->stack_hwm_before - m->stack_hwm_after) : 0;
 }
 
 // ============================================================
@@ -173,59 +191,32 @@ typedef struct {
 // ============================================================
 // CONFIGURAÇÕES DE TESTE
 // ============================================================
+// ============================================================
+// Escopo clássico CURADO para o confronto direto com a PQC (T6).
+// Mesma bancada, mesmos 9 tamanhos de mensagem e mesma metodologia de energia
+// que o bench_pqc.cpp. SHA-256 em todas (alinhado ao bench PQC). Subconjunto
+// escolhido para permitir DUAS leituras do overhead PQC vs clássico:
+//   • ECDSA P-256 ACELERADO por hardware (mbedtls/wolfssl usam o ECC do IDF) e
+//   • ECDSA P-256 SOFTWARE PURO (micro-ecc) → confronto "SW puro vs SW puro"
+//     com a liboqs (que também roda sem aceleração nesta build, ver
+//     REPRODUCIBILITY.md). Isso desinfla o fator "40x" reportado no Cap. 4.
+// EdDSA Ed25519 e RSA-2048 entram como referências do baseline clássico.
+// O leque completo (P-521, brainpool, EdDSA-448, RSA-4096, variantes SHA-512)
+// está no histórico do git — reative acrescentando a linha desejada.
+// ============================================================
 TestConfig test_configs[] = {
-
-    // MBEDTLS
-    // RSA
-    {Libraries::MBEDTLS_LIB, Algorithms::RSA, Hashes::MY_SHA_256, 2048, "MBEDTLS_RSA_2048_SHA256"},
-     {Libraries::MBEDTLS_LIB, Algorithms::RSA, Hashes::MY_SHA_512, 2048, "MBEDTLS_RSA_2048_SHA512"},
-    {Libraries::MBEDTLS_LIB, Algorithms::RSA, Hashes::MY_SHA_256, 4096, "MBEDTLS_RSA_4096_SHA256"},
-     {Libraries::MBEDTLS_LIB, Algorithms::RSA, Hashes::MY_SHA_512, 4096, "MBEDTLS_RSA_4096_SHA512"},
-
-    // // // ============ ECDSA P-256 (secp256r1) ============
+    // ── ECDSA P-256 acelerado por HW (ECC do ESP-IDF) ──
     {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_SECP256R1, Hashes::MY_SHA_256, 0, "MBEDTLS_ECDSA_P256_SHA256"},
-    {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_SECP256R1, Hashes::MY_SHA_512, 0, "MBEDTLS_ECDSA_P256_SHA512"},
-    
-    // // // ============ ECDSA P-521 (secp521r1) ============
-    {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_SECP521R1, Hashes::MY_SHA_256, 0, "MBEDTLS_ECDSA_P521_SHA256"},
-    {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_SECP521R1, Hashes::MY_SHA_512, 0, "MBEDTLS_ECDSA_P521_SHA512"},
-    
-    // // // ============ BRAINPOOL CURVES ============
-    {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_BP256R1, Hashes::MY_SHA_256, 0, "MBEDTLS_ECDSA_BP256_SHA256"},
-    {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_BP256R1, Hashes::MY_SHA_512, 0, "MBEDTLS_ECDSA_BP256_SHA512"},
-    {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_BP512R1, Hashes::MY_SHA_256, 0, "MBEDTLS_ECDSA_BP512_SHA256"},
-    {Libraries::MBEDTLS_LIB, Algorithms::ECDSA_BP512R1, Hashes::MY_SHA_512, 0, "MBEDTLS_ECDSA_BP512_SHA512"},
-
-    // WOLFSSL
-    // RSA
-    {Libraries::WOLFSSL_LIB, Algorithms::RSA, Hashes::MY_SHA_256, 2048, "WOLFSSL_LIB_RSA_2048_SHA256"},
-    {Libraries::WOLFSSL_LIB, Algorithms::RSA, Hashes::MY_SHA_512, 2048, "WOLFSSL_LIB_RSA_2048_SHA512"},
-
-    // // // ============ ECDSA P-256 (secp256r1) ============
     {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_SECP256R1, Hashes::MY_SHA_256, 0, "WOLFSSL_LIB_ECDSA_P256_SHA256"},
-    {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_SECP256R1, Hashes::MY_SHA_512, 0, "WOLFSSL_LIB_ECDSA_P256_SHA512"},
-    
-    // // // ============ ECDSA P-521 (secp521r1) ============
-     {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_SECP521R1, Hashes::MY_SHA_256, 0, "WOLFSSL_LIB_ECDSA_P521_SHA256"},
-     {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_SECP521R1, Hashes::MY_SHA_512, 0, "WOLFSSL_LIB_ECDSA_P521_SHA512"},
-    
-    // // // ============ BRAINPOOL CURVES ============
-     {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_BP256R1, Hashes::MY_SHA_256, 0, "WOLFSSL_LIB_ECDSA_BP256_SHA256"},
-     {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_BP256R1, Hashes::MY_SHA_512, 0, "WOLFSSL_LIB_ECDSA_BP256_SHA512"},
-     {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_BP512R1, Hashes::MY_SHA_256, 0, "WOLFSSL_LIB_ECDSA_BP512_SHA256"},
-     {Libraries::WOLFSSL_LIB, Algorithms::ECDSA_BP512R1, Hashes::MY_SHA_512, 0, "WOLFSSL_LIB_ECDSA_BP512_SHA512"},
-    
+
+    // ── ECDSA P-256 SOFTWARE PURO (comparação limpa com a PQC) ──
+    {Libraries::MICROECC_LIB, Algorithms::ECDSA_SECP256R1, Hashes::MY_SHA_256, 0, "MICROECC_LIB_ECDSA_P256_SHA256"},
+
+    // ── EdDSA Ed25519 ──
     {Libraries::WOLFSSL_LIB, Algorithms::EDDSA_25519, Hashes::MY_SHA_256, 0, "WOLFSSL_LIB_EDDSA_25519"},
-     {Libraries::WOLFSSL_LIB, Algorithms::EDDSA_25519, Hashes::MY_SHA_512, 0, "WOLFSSL_LIB_EDDSA_25519_SHA_512"},
-     {Libraries::WOLFSSL_LIB, Algorithms::EDDSA_448, Hashes::MY_SHA_256, 0, "WOLFSSL_LIB_EDDSA_448_SHA_256"},
-    {Libraries::WOLFSSL_LIB, Algorithms::EDDSA_448, Hashes::MY_SHA_512, 0, "WOLFSSL_LIB_EDDSA_448_MY_SHA_512"},
-    
-    // MICROECC
-    // ============ ECDSA P-256 (secp256r1) ============
-     {Libraries::MICROECC_LIB, Algorithms::ECDSA_SECP256R1 , Hashes::MY_SHA_256, 0, "MICROECC_LIB_ECDSA_P256_SHA256"},
-     {Libraries::MICROECC_LIB, Algorithms::ECDSA_SECP256R1 , Hashes::MY_SHA_512, 0, "MICROECC_LIB_ECDSA_P256_SHA512"},
 
-
+    // ── RSA-2048 (referência clássica) ──
+    {Libraries::MBEDTLS_LIB, Algorithms::RSA, Hashes::MY_SHA_256, 2048, "MBEDTLS_RSA_2048_SHA256"},
 };
 
 // ============================================================
@@ -249,12 +240,10 @@ void execute_memory_profiling(TestConfig* config) {
     // ========== BASELINE ==========
     heap_stabilize();
     size_t heap_baseline = heap_caps_get_free_size(MALLOC_CAP_8BIT);
-    UBaseType_t stack_hwm_initial = uxTaskGetStackHighWaterMark(NULL);
-    
+
     metrics->memory_profile.heap_base = heap_baseline;
 
-    ESP_LOGI(TAG, "Baseline - Heap livre: %zu bytes, Stack HWM inicial: %u words (%u bytes)",
-             heap_baseline, stack_hwm_initial, stack_hwm_initial * 4);
+    ESP_LOGI(TAG, "Baseline - Heap livre: %zu bytes", heap_baseline);
 
     // ========== INIT ==========
     start_measurement(&m);
@@ -323,10 +312,14 @@ void execute_memory_profiling(TestConfig* config) {
     metrics->memory_profile.heap_persistent = (heap_baseline > heap_final) ? 
                                               (heap_baseline - heap_final) : 0;
     
-    // Stack: diferença de HWM (menor HWM = mais stack usado)
-    UBaseType_t stack_hwm_final = uxTaskGetStackHighWaterMark(NULL);
-    metrics->memory_profile.stack_peak = (stack_hwm_initial > stack_hwm_final) ? 
-                                         (stack_hwm_initial - stack_hwm_final) * 4 : 0;
+    // Stack pico = maior consumo medido entre as 4 operações (cada uma já
+    // medida por-operação via reset do watermark). A fórmula antiga (HWM
+    // cumulativo inicial-final do config) dava valores espúrios.
+    size_t sp_peak = metrics->memory_profile.stack_init;
+    if (metrics->memory_profile.stack_keygen       > sp_peak) sp_peak = metrics->memory_profile.stack_keygen;
+    if (metrics->memory_profile.stack_first_sign   > sp_peak) sp_peak = metrics->memory_profile.stack_first_sign;
+    if (metrics->memory_profile.stack_first_verify > sp_peak) sp_peak = metrics->memory_profile.stack_first_verify;
+    metrics->memory_profile.stack_peak = sp_peak;
     
     metrics->memory_profile.memory_total = metrics->memory_profile.heap_persistent + 
                                           metrics->memory_profile.stack_peak;

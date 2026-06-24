@@ -59,11 +59,24 @@ if(DEFINED ENV{FAST_BENCH})
     target_compile_definitions(${COMPONENT_LIB} PRIVATE FAST_BENCH=1)
 endif()
 
-# N customizável (default 10, ver bench_pqc.cpp): PQC_N=20 idf.py build
-if(DEFINED ENV{PQC_N})
-    message(STATUS "PQC_N=$ENV{PQC_N} (override do número de iterações)")
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQC_N=$ENV{PQC_N})
-endif()
+# ── N estratificado por classe de variância (ver bench_pqc.cpp) ──────────────
+# O desenho experimental usa N diferente por (esquema, operação) num ÚNICO build:
+#   N_DETERMINISTIC  (default 30)   — ops com CV<1% (ML-DSA KeyGen/Verify;
+#                                     Falcon Sign/Verify; todo o SPHINCS+)
+#   N_SIGN_SWEEP     (default 100)  — Sign do ML-DSA por tamanho (9 tamanhos):
+#                                     regressão média×tamanho
+#   N_SIGN_TAIL      (default 1000) — bloco de cauda do ML-DSA Sign em 256B
+#                                     (Type=TailFixed256): p95/p99 com IC estreito
+#   N_KEYGEN_STOCH   (default 1000) — KeyGen do Falcon (gaussiana); use 300 se
+#                                     1000 (~2h) for proibitivo na bancada
+# Guard NOT STREQUAL "": `export VAR` no Makefile exporta a var VAZIA quando não
+# definida, e DEFINED ENV{} aceitaria o vazio (gerando -DN_XXX= e quebrando o build).
+foreach(_n N_DETERMINISTIC N_SIGN_SWEEP N_SIGN_TAIL N_KEYGEN_STOCH)
+    if(DEFINED ENV{${_n}} AND NOT "$ENV{${_n}}" STREQUAL "")
+        message(STATUS "${_n}=$ENV{${_n}} (override do N estratificado)")
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE ${_n}=$ENV{${_n}})
+    endif()
+endforeach()
 
 #
 # LIBWOLFSSL_SAVE_INFO(VAR_OUPUT THIS_VAR VAR_RESULT)

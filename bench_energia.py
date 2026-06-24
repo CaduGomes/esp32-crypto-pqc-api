@@ -35,7 +35,10 @@ DONE_MARKER = "BENCHMARK FINALIZADO"
 
 RE_PROGRESS = re.compile(r"##PROGRESS## fase=(\d+) cfg=(\d+) total=(\d+) name=(\S+)")
 RE_KEYGEN   = re.compile(r"##KEYGEN## k=(\d+) total=(\d+) name=(\S+)")
-RE_CSVLINE  = re.compile(r"^(LIBOQS_\S+),(KeyGen|Sign|Verify),")
+# Aceita qualquer config (PQC LIBOQS_* e clássico MBEDTLS_/WOLFSSL_/MICROECC_),
+# para a captura conjunta servir também ao ensaio clássico do T6. O cabeçalho
+# "Config,Operation,..." não casa (após a 1ª vírgula vem "Operation", não a op).
+RE_CSVLINE  = re.compile(r"^([A-Za-z0-9_]+),(KeyGen|Sign|Verify),")
 
 done = threading.Event()        # encerra ambas as threads
 bench_done = threading.Event()  # bench terminou; segue medindo idle pós-bench

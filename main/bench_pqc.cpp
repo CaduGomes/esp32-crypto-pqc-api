@@ -8,6 +8,7 @@
 #include <string.h>
 #include <cmath>
 #include "CryptoAPI.h"
+#include "LiboqsModule.h"          // liboqs_rng_seed_value/mode (registro do seed)
 #include "esp_system.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
@@ -15,35 +16,82 @@
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"   // pxTaskGetStackStart
 #include "driver/gpio.h"
 #include "../experiments/test_strings_exact.h"
 
 static const char *TAG = "BenchPQC";
 
 // ============================================================
-// ITERAÇÕES
-// Reduza via FAST_BENCH=1 para testes rápidos.
-// SLH-DSA e SPHINCS+ 256-bit podem levar >60 s por assinatura.
+// ITERAÇÕES — N ESTRATIFICADO POR CLASSE DE VARIÂNCIA
+//
+// Em vez de um N global, cada (esquema, operação) recebe um N adequado à sua
+// dispersão, num ÚNICO build (a tabela plan_for() despacha por algoritmo). O
+// CSV é emitido em STREAMING (uma linha por iteração, na hora), então N pode ser
+// grande sem estourar a .bss — não há mais arrays estáticos dimensionados por N.
+//
+//   N_DETERMINISTIC (30)   ops com CV<1%: ML-DSA KeyGen/Verify; Falcon
+//                          Sign/Verify; todo o SPHINCS+.
+//   N_SIGN_SWEEP    (100)  Sign do ML-DSA por tamanho (9 tamanhos) → regressão
+//                          média×tamanho com poder estatístico (Type=Full).
+//   N_SIGN_TAIL     (1000) bloco de cauda do ML-DSA Sign FIXO em 256 B
+//                          (Type=TailFixed256) → p95/p99 com IC estreito.
+//   N_KEYGEN_STOCH  (1000) KeyGen do Falcon (gaussiana sobre NTRU); 300 é
+//                          meio-termo aceitável se 1000 (~2h) for proibitivo.
+//
+// Reduza tudo via FAST_BENCH=1 (smoke test). Overrides por env no Makefile.
+// SLH-DSA / SPHINCS+ 256-bit podem levar >60 s por assinatura (fora do escopo).
 // ============================================================
 #ifdef FAST_BENCH
-  // Smoke test rápido: mesmos algoritmos/tamanhos do full, só com N=2.
-  // O array pqc_configs[] já está curado ao escopo, então não precisa limitar.
-  #define NUM_KEY_GENERATIONS  2
-  #define NUM_SIGN_TESTS       2
-  #define NUM_VERIFY_TESTS     2
-  #define FAST_MAX_CONFIGS     INT_MAX
-  #define FAST_MAX_STRINGS     INT_MAX
+  // Smoke test: exercita TODOS os caminhos (sweep + cauda + keygen estocástico)
+  // com N minúsculo, sem custo de bancada.
+  #define N_DETERMINISTIC  2
+  #define N_SIGN_SWEEP     2
+  #define N_SIGN_TAIL      4
+  #define N_KEYGEN_STOCH   4
 #else
-  // PQC_N customiza o N (default 10); ver PQC_N=20/30 no Makefile.
-  #ifndef PQC_N
-    #define PQC_N 10
+  #ifndef N_DETERMINISTIC
+    #define N_DETERMINISTIC 30
   #endif
-  #define NUM_KEY_GENERATIONS  PQC_N
-  #define NUM_SIGN_TESTS       PQC_N
-  #define NUM_VERIFY_TESTS     PQC_N
-  #define FAST_MAX_CONFIGS     INT_MAX
-  #define FAST_MAX_STRINGS     INT_MAX
+  #ifndef N_SIGN_SWEEP
+    #define N_SIGN_SWEEP 100
+  #endif
+  #ifndef N_SIGN_TAIL
+    #define N_SIGN_TAIL 1000
+  #endif
+  #ifndef N_KEYGEN_STOCH
+    #define N_KEYGEN_STOCH 1000
+  #endif
 #endif
+
+// Plano de N por operação para um esquema. n_sign_tail=0 ⇒ sem bloco de cauda.
+typedef struct {
+    int n_keygen;     // KeyGen (StringSize=0, Type=Full)
+    int n_sign;       // Sign por tamanho de mensagem (9 tamanhos, Type=Full)
+    int n_verify;     // Verify por tamanho de mensagem (9 tamanhos, Type=Full)
+    int n_sign_tail;  // Sign extra FIXO em 256 B (Type=TailFixed256); 0 = nenhum
+} BenchPlan;
+
+static BenchPlan plan_for(Algorithms a) {
+    // Default: tudo determinístico (Falcon Sign/Verify, SPHINCS+ inteiro, etc.)
+    BenchPlan p = { N_DETERMINISTIC, N_DETERMINISTIC, N_DETERMINISTIC, 0 };
+    switch (a) {
+        // ML-DSA: Sign é estocástico (rejection sampling) → sweep N alto por
+        // tamanho + bloco de cauda em 256 B. KeyGen/Verify são determinísticos.
+        case ML_DSA: case ML_DSA_44: case ML_DSA_65: case ML_DSA_87:
+            p.n_sign      = N_SIGN_SWEEP;
+            p.n_sign_tail = N_SIGN_TAIL;
+            break;
+        // Falcon: KeyGen é estocástico (gaussiana) → N alto, sem laço de tamanho.
+        // Sign/Verify são determinísticos.
+        case FALCON: case FALCON_512: case FALCON_1024:
+            p.n_keygen    = N_KEYGEN_STOCH;
+            break;
+        default:
+            break;
+    }
+    return p;
+}
 
 CryptoAPI crypto_api;
 
@@ -61,9 +109,33 @@ typedef struct {
     int64_t time_end;
 } MemoryMeasurement;
 
+// ── Reset do high-water-mark de stack ───────────────────────────────────
+// uxTaskGetStackHighWaterMark() é CUMULATIVO desde o início da task e nunca
+// reseta — por isso a stack/operação media ~0 (só a operação mais profunda
+// de toda a execução registrava algo). Aqui repintamos a região LIVRE da
+// stack (abaixo do frame atual) com o padrão de preenchimento 0xA5 do
+// FreeRTOS, "zerando" o watermark para medir o pico de CADA operação.
+// Stack descendente (portSTACK_GROWTH=-1): pxTaskGetStackStart() é o endereço
+// mais baixo; pintamos de lá até GUARD bytes abaixo do frame vivo atual.
+// Há um piso sistemático de ~GUARD bytes (irrelevante: ops PQC usam KBs).
+//
+// UNIDADE: no ESP-IDF (port RISC-V e Xtensa) portSTACK_TYPE é uint8_t, logo
+// StackType_t tem 1 byte e uxTaskGetStackHighWaterMark() já retorna BYTES — NÃO
+// palavras. Por isso NÃO se multiplica por 4 (o antigo "* 4" inflava 4× o stack,
+// fazendo Sign do ML-DSA reportar >200 KB > tamanho da própria pilha da task).
+// Validado pelo auto-teste ##CALIB## em app_main.
+#define STACK_FILL_BYTE   0xA5u
+#define STACK_PAINT_GUARD 256
+
 static inline void start_measurement(MemoryMeasurement *m) {
     heap_caps_check_integrity_all(true);
     vTaskDelay(pdMS_TO_TICKS(10));
+    {
+        uint8_t *stack_start = pxTaskGetStackStart(NULL);
+        uint8_t *paint_top   = (uint8_t *)__builtin_frame_address(0) - STACK_PAINT_GUARD;
+        if (paint_top > stack_start)
+            memset(stack_start, STACK_FILL_BYTE, (size_t)(paint_top - stack_start));
+    }
     m->stack_hwm_before = uxTaskGetStackHighWaterMark(NULL);
     heap_caps_monitor_local_minimum_free_size_start();
     m->heap_before = esp_get_minimum_free_heap_size();
@@ -79,20 +151,58 @@ static inline void end_measurement(MemoryMeasurement *m) {
     vTaskDelay(pdMS_TO_TICKS(10));
     m->heap_used = (m->heap_before > m->heap_after) ?
                    (m->heap_before - m->heap_after) : 0;
+    // StackType_t = 1 byte no ESP-IDF → o HWM já está em bytes (sem "* 4").
     m->stack_used = (m->stack_hwm_before > m->stack_hwm_after) ?
-                    (m->stack_hwm_before - m->stack_hwm_after) * 4 : 0;
+                    (size_t)(m->stack_hwm_before - m->stack_hwm_after) : 0;
+}
+
+// ============================================================
+// AUTO-TESTE DE CALIBRAÇÃO DA MEDIÇÃO DE STACK
+// Aloca um buffer de tamanho CONHECIDO na pilha e mede com o MESMO mecanismo
+// (start/end_measurement). O valor medido deve bater (dentro de poucos KB de
+// overhead de frame) com CALIB_BUF_BYTES. Se vier ~4× maior, o bug de unidade
+// (multiplicação indevida por 4) regrediu. noinline + volatile + touch byte a
+// byte impedem o compilador de eliminar/encolher o buffer. Preenche com 0x5A
+// (≠ 0xA5 do fill) para que o watermark pare exatamente em buf[0].
+// ============================================================
+#define CALIB_BUF_BYTES 40000u
+
+static void __attribute__((noinline)) calib_consume_stack(MemoryMeasurement *m) {
+    volatile uint8_t buf[CALIB_BUF_BYTES];
+    for (size_t i = 0; i < CALIB_BUF_BYTES; i++) buf[i] = 0x5Au;
+    __asm__ __volatile__("" :: "r"(buf) : "memory");
+    // Mede o HWM no ponto mais profundo, antes do frame ser desempilhado.
+    m->stack_hwm_after = uxTaskGetStackHighWaterMark(NULL);
+}
+
+static void run_stack_calibration() {
+    MemoryMeasurement m;
+    start_measurement(&m);          // repinta região livre + lê HWM antes
+    calib_consume_stack(&m);        // consome CALIB_BUF_BYTES e lê HWM depois
+    size_t medido = (m.stack_hwm_before > m.stack_hwm_after)
+                  ? (size_t)(m.stack_hwm_before - m.stack_hwm_after) : 0;
+    int delta = (int)medido - (int)CALIB_BUF_BYTES;
+    ESP_LOGI(TAG, "##CALIB## buf_esperado_bytes=%u stack_medido_bytes=%zu overhead_frame_bytes=%d razao_x100=%d",
+             (unsigned)CALIB_BUF_BYTES, medido, delta,
+             (int)((medido * 100ULL) / CALIB_BUF_BYTES));
+    // Banda de aceite simétrica: o medido fica a poucas centenas de bytes do
+    // esperado (overhead de frame somado; GUARD/fronteira do watermark subtraído),
+    // então pode vir um pouco ACIMA ou ABAIXO. ±8 KB separa com folga o caso
+    // correto (~40 KB) do bug de unidade (~160 KB, 4×).
+    int erro_abs = delta < 0 ? -delta : delta;
+    if (erro_abs <= 8192)
+        ESP_LOGI(TAG, "##CALIB## RESULTADO=OK (medido ~ esperado; unidade em bytes)");
+    else
+        ESP_LOGE(TAG, "##CALIB## RESULTADO=FALHA (esperava ~%u B; bug de unidade?)", (unsigned)CALIB_BUF_BYTES);
 }
 
 // ============================================================
 // ESTRUTURAS DE MÉTRICAS
 // ============================================================
+// Sem arrays por-iteração: as métricas de cada iteração vão direto pro CSV
+// (streaming). Aqui guardamos só o perfil de memória (1 amostra por op, fase 1)
+// e os contadores de validação round-trip (T8).
 typedef struct {
-    struct {
-        int64_t time_us;
-        size_t heap_used;
-        size_t stack_used;
-    } key_generation[NUM_KEY_GENERATIONS];
-
     struct {
         size_t heap_base;
         size_t heap_after_init;
@@ -115,13 +225,15 @@ typedef struct {
         size_t priv_key_size;
     } memory_profile;
 
+    // Validação round-trip (T8): para cada Sign medido, um Verify (não cronometrado)
+    // confirma que a assinatura recém-gerada é aceita. Contabiliza sucessos/total
+    // por config, dando lastro de correção às implementações portadas.
     struct {
-        size_t string_size;
-        struct { int64_t time_us; size_t heap_used; size_t stack_used; } first_signature;
-        struct { int64_t time_us; size_t heap_used; size_t stack_used; } first_verification;
-        struct { int64_t time_us; size_t heap_used; size_t stack_used; } subsequent_signatures[NUM_SIGN_TESTS - 1];
-        struct { int64_t time_us; size_t heap_used; size_t stack_used; } subsequent_verifications[NUM_VERIFY_TESTS - 1];
-    } string_tests[NUM_TEST_STRINGS];
+        int roundtrip_total;   // nº de pares Sign→Verify executados
+        int roundtrip_ok;      // nº que verificou como válido
+        int verify_neg_total;  // (opcional) nº de testes de rejeição executados
+        int verify_neg_ok;     // nº que rejeitou corretamente assinatura adulterada
+    } validation;
 } TestMetrics;
 
 typedef struct {
@@ -142,6 +254,8 @@ typedef struct {
 // basta acrescentar a linha do algoritmo desejado aqui.
 // Ordem: núcleo primeiro (se a coleta for interrompida, o essencial já saiu).
 // ============================================================
+// Um único build cobre todo o desenho estratificado (ver plan_for()): não há
+// mais modo FOCUS — N é despachado por esquema/operação em runtime.
 TestConfig pqc_configs[] = {
     // ── Núcleo — Nível 1 NIST (comparação direta com o baseline clássico) ──
     {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_44,         "LIBOQS_ML_DSA_44"},
@@ -173,7 +287,6 @@ static void execute_memory_profiling(TestConfig *config) {
 
     heap_stabilize();
     size_t heap_baseline = heap_caps_get_free_size(MALLOC_CAP_8BIT);
-    UBaseType_t stack_hwm_initial = uxTaskGetStackHighWaterMark(NULL);
     metrics->memory_profile.heap_base = heap_baseline;
 
     // INIT
@@ -237,10 +350,15 @@ static void execute_memory_profiling(TestConfig *config) {
     metrics->memory_profile.heap_persistent =
         (heap_baseline > heap_final) ? (heap_baseline - heap_final) : 0;
 
-    UBaseType_t stack_hwm_final = uxTaskGetStackHighWaterMark(NULL);
-    metrics->memory_profile.stack_peak =
-        (stack_hwm_initial > stack_hwm_final) ?
-        (stack_hwm_initial - stack_hwm_final) * 4 : 0;
+    // Pico de stack = maior consumo medido entre as 4 operações (cada uma já
+    // medida por-operação via reset do watermark em start_measurement). A
+    // antiga fórmula (HWM cumulativo inicial-final do config) dava valores
+    // espúrios (chegava a ~200 KB, a stack inteira).
+    size_t sp_peak = metrics->memory_profile.stack_init;
+    if (metrics->memory_profile.stack_keygen       > sp_peak) sp_peak = metrics->memory_profile.stack_keygen;
+    if (metrics->memory_profile.stack_first_sign   > sp_peak) sp_peak = metrics->memory_profile.stack_first_sign;
+    if (metrics->memory_profile.stack_first_verify > sp_peak) sp_peak = metrics->memory_profile.stack_first_verify;
+    metrics->memory_profile.stack_peak = sp_peak;
 
     metrics->memory_profile.memory_total =
         metrics->memory_profile.heap_persistent + metrics->memory_profile.stack_peak;
@@ -259,218 +377,183 @@ static void execute_memory_profiling(TestConfig *config) {
 }
 
 // ============================================================
-// MEDIÇÕES DE PERFORMANCE
+// MEDIÇÕES DE PERFORMANCE — STREAMING (uma linha CSV por iteração)
+//
+// Cada iteração é emitida na hora como uma linha do schema
+//   Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
+// Type=Full nos blocos normais; Type=TailFixed256 no bloco de cauda do ML-DSA
+// Sign em 256 B. Nada é bufferizado → N pode ser arbitrário (sem .bss por N).
+// Para o resumo legível mantemos só acumuladores correntes (sem guardar amostras;
+// os percentis vêm do analise_estatistica.py consumindo o CSV).
 // ============================================================
-static void execute_silent_measurements(TestConfig *config) {
+typedef struct { int n; int64_t sum, min, max; } Acc;
+static inline void acc_reset(Acc *a) { a->n = 0; a->sum = 0; a->min = 0; a->max = 0; }
+static inline void acc_add(Acc *a, int64_t v) {
+    if (a->n == 0) { a->min = a->max = v; }
+    else { if (v < a->min) a->min = v; if (v > a->max) a->max = v; }
+    a->sum += v; a->n++;
+}
+
+// Emite UMA linha CSV. Não começa com "Config,Op," só por acaso — é exatamente o
+// formato que capture_c6.py / bench_energia.py esperam.
+static inline void emit_csv(const char *name, const char *op, size_t size,
+                            const char *type, int iter, const MemoryMeasurement *m) {
+    ESP_LOGI(TAG, "%s,%s,%zu,%s,%d,%lld,%zu,%zu",
+             name, op, size, type, iter,
+             (long long)(m->time_end - m->time_start), m->heap_used, m->stack_used);
+}
+
+// Resumo legível por config (não-CSV: prefixos ##SUMMARY##/espaços não casam o
+// parser). O perfil de memória vem da Fase 1 (já preenchido quando isto roda).
+static void print_config_summary(TestConfig *config, BenchPlan plan,
+                                 const Acc *kg, const Acc *sg, const Acc *vf) {
+    TestMetrics *mp = &config->metrics;
+    ESP_LOGI(TAG, "\n##SUMMARY## ===== %s =====", config->name);
+    ESP_LOGI(TAG, "  Artefatos: sig=%zu pub=%zu priv=%zu bytes",
+             mp->memory_profile.sig_size, mp->memory_profile.pub_key_size,
+             mp->memory_profile.priv_key_size);
+    ESP_LOGI(TAG, "  Memoria: heap_persistente=%zu stack_pico=%zu total=%zu bytes",
+             mp->memory_profile.heap_persistent, mp->memory_profile.stack_peak,
+             mp->memory_profile.memory_total);
+    ESP_LOGI(TAG, "  Plano N: keygen=%d sign_por_tamanho=%d verify_por_tamanho=%d sign_cauda256=%d",
+             plan.n_keygen, plan.n_sign, plan.n_verify, plan.n_sign_tail);
+    if (kg->n) ESP_LOGI(TAG, "  KeyGen ms avg/min/max: %.3f / %.3f / %.3f (n=%d)",
+                        (kg->sum / (double)kg->n) / 1000.0, kg->min / 1000.0, kg->max / 1000.0, kg->n);
+    if (sg->n) ESP_LOGI(TAG, "  Sign   ms avg/min/max: %.3f / %.3f / %.3f (n=%d; inclui cauda)",
+                        (sg->sum / (double)sg->n) / 1000.0, sg->min / 1000.0, sg->max / 1000.0, sg->n);
+    if (vf->n) ESP_LOGI(TAG, "  Verify ms avg/min/max: %.3f / %.3f / %.3f (n=%d)",
+                        (vf->sum / (double)vf->n) / 1000.0, vf->min / 1000.0, vf->max / 1000.0, vf->n);
+    int rt_t = mp->validation.roundtrip_total, rt_ok = mp->validation.roundtrip_ok;
+    int ng_t = mp->validation.verify_neg_total, ng_ok = mp->validation.verify_neg_ok;
+    ESP_LOGI(TAG, "  Validacao: roundtrip %d/%d%s rejeicao %d/%d%s",
+             rt_ok, rt_t, (rt_t && rt_ok == rt_t) ? " OK" : " FALHA",
+             ng_ok, ng_t, (ng_t && ng_ok == ng_t) ? " OK" : " FALHA");
+    ESP_LOGI(TAG, "##VALIDATION## name=%s roundtrip_ok=%d roundtrip_total=%d neg_ok=%d neg_total=%d",
+             config->name, rt_ok, rt_t, ng_ok, ng_t);
+}
+
+static void execute_streaming_measurements(TestConfig *config) {
     TestMetrics *metrics = &config->metrics;
     MemoryMeasurement m;
+    memset(&metrics->validation, 0, sizeof(metrics->validation));  // T8
+    BenchPlan plan = plan_for(config->algo);
+    Acc kg, sg, vf; acc_reset(&kg); acc_reset(&sg); acc_reset(&vf);
 
-    // FASE 1: GERAÇÃO DE CHAVES
-    for (int k = 0; k < NUM_KEY_GENERATIONS; k++) {
-        ESP_LOGI(TAG, "##KEYGEN## k=%d total=%d name=%s", k + 1, NUM_KEY_GENERATIONS, config->name);
+    // ── KEYGEN (Type=Full, StringSize=0) ───────────────────────────────────
+    // Falcon: n_keygen alto (estocástico/gaussiana). Demais: N_DETERMINISTIC.
+    for (int k = 0; k < plan.n_keygen; k++) {
+        // Progresso esparso: com N=1000 não inundamos o log/marks de KeyGen.
+        if (k == 0 || (k + 1) % 50 == 0 || k + 1 == plan.n_keygen)
+            ESP_LOGI(TAG, "##KEYGEN## k=%d total=%d name=%s", k + 1, plan.n_keygen, config->name);
         if (k > 0) { crypto_api.close(); heap_stabilize(); }
-
         start_measurement(&m);
         int ret = crypto_api.init(config->lib, config->algo, Hashes::MY_SHA_256, 0);
         if (ret == 0) ret = crypto_api.gen_keys();
         end_measurement(&m);
-
-        if (ret != 0) ESP_LOGE(TAG, "KeyGen %d failed", k);
-
-        metrics->key_generation[k].time_us   = m.time_end - m.time_start;
-        metrics->key_generation[k].heap_used  = m.heap_used;
-        metrics->key_generation[k].stack_used = m.stack_used;
+        if (ret != 0) { ESP_LOGE(TAG, "KeyGen %d failed", k); continue; }
+        emit_csv(config->name, "KeyGen", 0, "Full", k, &m);
+        acc_add(&kg, m.time_end - m.time_start);
     }
+    // O contexto/chaves da última KeyGen seguem vivos para Sign/Verify.
 
-    // FASE 2: SIGN + VERIFY por tamanho de mensagem
-    int num_strings = (NUM_TEST_STRINGS < FAST_MAX_STRINGS) ? NUM_TEST_STRINGS : FAST_MAX_STRINGS;
     size_t sig_size = (size_t)crypto_api.get_signature_size();
 
-    for (int s = 0; s < num_strings; s++) {
+    // ── SIGN + VERIFY por tamanho de mensagem (Type=Full) ───────────────────
+    for (int s = 0; s < NUM_TEST_STRINGS; s++) {
         const unsigned char *msg = (const unsigned char *)test_strings[s];
         size_t msg_len = test_string_sizes[s];
-        metrics->string_tests[s].string_size = msg_len;
 
         unsigned char *signature = (unsigned char *)malloc(sig_size);
-        if (!signature) {
-            ESP_LOGE(TAG, "Sem heap para signature (%zu bytes)", sig_size);
-            continue;
-        }
+        if (!signature) { ESP_LOGE(TAG, "Sem heap para signature (%zu bytes)", sig_size); continue; }
         memset(signature, 0, sig_size);
         size_t sig_len = sig_size;
 
-        // SIGN
-        for (int i = 0; i < NUM_SIGN_TESTS; i++) {
+        for (int i = 0; i < plan.n_sign; i++) {
             sig_len = sig_size;
             start_measurement(&m);
             int ret = crypto_api.sign(msg, msg_len, signature, &sig_len);
             end_measurement(&m);
-            if (ret != 0) ESP_LOGE(TAG, "Sign failed: %d", ret);
+            if (ret != 0) { ESP_LOGE(TAG, "Sign failed: %d", ret); continue; }
+            emit_csv(config->name, "Sign", msg_len, "Full", i, &m);
+            acc_add(&sg, m.time_end - m.time_start);
 
+            // T8: round-trip NÃO-cronometrado só na 1ª iteração de cada tamanho
+            // (lastro de correção sem dobrar o tempo da fase quando N é grande).
             if (i == 0) {
-                metrics->string_tests[s].first_signature.time_us   = m.time_end - m.time_start;
-                metrics->string_tests[s].first_signature.heap_used  = m.heap_used;
-                metrics->string_tests[s].first_signature.stack_used = m.stack_used;
-            } else {
-                metrics->string_tests[s].subsequent_signatures[i - 1].time_us   = m.time_end - m.time_start;
-                metrics->string_tests[s].subsequent_signatures[i - 1].heap_used  = m.heap_used;
-                metrics->string_tests[s].subsequent_signatures[i - 1].stack_used = m.stack_used;
+                metrics->validation.roundtrip_total++;
+                if (crypto_api.verify(msg, msg_len, signature, sig_len) == 0)
+                    metrics->validation.roundtrip_ok++;
             }
         }
 
-        // VERIFY
-        for (int i = 0; i < NUM_VERIFY_TESTS; i++) {
+        // T8: teste de rejeição — adultera 1 byte e exige reprovação; restaura
+        // para o Verify cronometrado medir uma assinatura VÁLIDA.
+        if (sig_len > 0) {
+            size_t flip = sig_len / 2;
+            unsigned char saved = signature[flip];
+            signature[flip] ^= 0xFF;
+            metrics->validation.verify_neg_total++;
+            if (crypto_api.verify(msg, msg_len, signature, sig_len) != 0)
+                metrics->validation.verify_neg_ok++;
+            signature[flip] = saved;
+        }
+
+        for (int i = 0; i < plan.n_verify; i++) {
             start_measurement(&m);
             int ret = crypto_api.verify(msg, msg_len, signature, sig_len);
             end_measurement(&m);
             if (ret != 0) ESP_LOGE(TAG, "Verify failed: %d", ret);
-
-            if (i == 0) {
-                metrics->string_tests[s].first_verification.time_us   = m.time_end - m.time_start;
-                metrics->string_tests[s].first_verification.heap_used  = m.heap_used;
-                metrics->string_tests[s].first_verification.stack_used = m.stack_used;
-            } else {
-                metrics->string_tests[s].subsequent_verifications[i - 1].time_us   = m.time_end - m.time_start;
-                metrics->string_tests[s].subsequent_verifications[i - 1].heap_used  = m.heap_used;
-                metrics->string_tests[s].subsequent_verifications[i - 1].stack_used = m.stack_used;
-            }
+            emit_csv(config->name, "Verify", msg_len, "Full", i, &m);
+            acc_add(&vf, m.time_end - m.time_start);
         }
 
         free(signature);
     }
 
+    // ── BLOCO DE CAUDA: ML-DSA Sign FIXO em 256 B (Type=TailFixed256) ───────
+    // N grande num único tamanho → p95/p99 com IC estreito, isolado do efeito de
+    // tamanho. O marcador na coluna Type permite ao analise_estatistica.py
+    // separar este bloco do sweep de 256 B (mesma config/op/tamanho).
+    if (plan.n_sign_tail > 0) {
+        const int s256 = 3;  // índice de 256 B em test_string_sizes[] {32,64,128,256,...}
+        const unsigned char *msg = (const unsigned char *)test_strings[s256];
+        size_t msg_len = test_string_sizes[s256];  // == 256
+        unsigned char *signature = (unsigned char *)malloc(sig_size);
+        if (signature) {
+            size_t sig_len = sig_size;
+            for (int i = 0; i < plan.n_sign_tail; i++) {
+                if (i == 0 || (i + 1) % 100 == 0 || i + 1 == plan.n_sign_tail)
+                    ESP_LOGI(TAG, "##TAIL## i=%d total=%d size=%zu name=%s",
+                             i + 1, plan.n_sign_tail, msg_len, config->name);
+                sig_len = sig_size;
+                start_measurement(&m);
+                int ret = crypto_api.sign(msg, msg_len, signature, &sig_len);
+                end_measurement(&m);
+                if (ret != 0) { ESP_LOGE(TAG, "Sign(tail) failed: %d", ret); continue; }
+                emit_csv(config->name, "Sign", msg_len, "TailFixed256", i, &m);
+                acc_add(&sg, m.time_end - m.time_start);
+            }
+            free(signature);
+        } else {
+            ESP_LOGE(TAG, "Sem heap p/ bloco de cauda (%zu bytes)", sig_size);
+        }
+    }
+
     crypto_api.close();
-}
-
-// ============================================================
-// ESTATÍSTICAS
-// ============================================================
-typedef struct { int64_t min, max, avg, median, std_dev; } TimeStats;
-
-static TimeStats calculate_stats(int64_t *values, int count) {
-    TimeStats s = {0};
-    if (count == 0) return s;
-    s.min = s.max = values[0];
-    int64_t sum = 0;
-    for (int i = 0; i < count; i++) {
-        if (values[i] < s.min) s.min = values[i];
-        if (values[i] > s.max) s.max = values[i];
-        sum += values[i];
-    }
-    s.avg = sum / count;
-    int64_t var = 0;
-    for (int i = 0; i < count; i++) { int64_t d = values[i] - s.avg; var += d * d; }
-    s.std_dev = (int64_t)sqrt((double)(var / count));
-    s.median  = values[count / 2];
-    return s;
-}
-
-// ============================================================
-// RESULTADOS (texto legível + CSV)
-// ============================================================
-static void print_all_results() {
-    int all_configs = sizeof(pqc_configs) / sizeof(TestConfig);
-    int num_configs  = (all_configs < FAST_MAX_CONFIGS) ? all_configs : FAST_MAX_CONFIGS;
-
-    ESP_LOGI(TAG, "\n=======================================================");
-    ESP_LOGI(TAG, "     BENCHMARK PQC — RESULTADOS COMPLETOS             ");
-    ESP_LOGI(TAG, "=======================================================");
-
-    for (int cfg = 0; cfg < num_configs; cfg++) {
-        TestConfig  *config  = &pqc_configs[cfg];
-        TestMetrics *metrics = &config->metrics;
-
-        ESP_LOGI(TAG, "\n=======================================================");
-        ESP_LOGI(TAG, "Algoritmo: %s", config->name);
-        ESP_LOGI(TAG, "=======================================================");
-
-        // Perfil de memória
-        ESP_LOGI(TAG, "\n--- ARTEFATOS ---");
-        ESP_LOGI(TAG, "  Assinatura:   %zu bytes", metrics->memory_profile.sig_size);
-        ESP_LOGI(TAG, "  Chave pública:%zu bytes", metrics->memory_profile.pub_key_size);
-        ESP_LOGI(TAG, "  Chave privada:%zu bytes", metrics->memory_profile.priv_key_size);
-
-        ESP_LOGI(TAG, "\n--- PERFIL DE MEMÓRIA ---");
-        ESP_LOGI(TAG, "  Heap persistente: %zu bytes", metrics->memory_profile.heap_persistent);
-        ESP_LOGI(TAG, "  Stack pico:       %zu bytes", metrics->memory_profile.stack_peak);
-        ESP_LOGI(TAG, "  TOTAL:            %zu bytes", metrics->memory_profile.memory_total);
-        ESP_LOGI(TAG, "  (Init)  heap: %zu  stack: %zu",
-                 metrics->memory_profile.memory_init, metrics->memory_profile.stack_init);
-        ESP_LOGI(TAG, "  (KeyGen)heap: %zu  stack: %zu",
-                 metrics->memory_profile.memory_keygen, metrics->memory_profile.stack_keygen);
-        ESP_LOGI(TAG, "  (Sign)  heap: %zu  stack: %zu",
-                 metrics->memory_profile.memory_first_sign, metrics->memory_profile.stack_first_sign);
-        ESP_LOGI(TAG, "  (Verify)heap: %zu  stack: %zu",
-                 metrics->memory_profile.memory_first_verify, metrics->memory_profile.stack_first_verify);
-
-        // Estatísticas de keygen
-        int64_t key_times[NUM_KEY_GENERATIONS];
-        for (int i = 0; i < NUM_KEY_GENERATIONS; i++)
-            key_times[i] = metrics->key_generation[i].time_us;
-        TimeStats ks = calculate_stats(key_times, NUM_KEY_GENERATIONS);
-        ESP_LOGI(TAG, "\n--- KEYGEN (avg/min/max/std ms) ---");
-        ESP_LOGI(TAG, "  %.2f / %.2f / %.2f / %.2f",
-                 ks.avg / 1000.0, ks.min / 1000.0, ks.max / 1000.0, ks.std_dev / 1000.0);
-
-        // CSV
-        ESP_LOGI(TAG, "\n--- CSV DATA ---");
-        ESP_LOGI(TAG, "Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed");
-
-        for (int i = 0; i < NUM_KEY_GENERATIONS; i++) {
-            ESP_LOGI(TAG, "%s,KeyGen,0,Full,%d,%lld,%zu,%zu",
-                     config->name, i,
-                     metrics->key_generation[i].time_us,
-                     metrics->key_generation[i].heap_used,
-                     metrics->key_generation[i].stack_used);
-        }
-
-        int num_strings = (NUM_TEST_STRINGS < FAST_MAX_STRINGS) ? NUM_TEST_STRINGS : FAST_MAX_STRINGS;
-        for (int s = 0; s < num_strings; s++) {
-            ESP_LOGI(TAG, "%s,Sign,%zu,First,0,%lld,%zu,%zu",
-                     config->name, metrics->string_tests[s].string_size,
-                     metrics->string_tests[s].first_signature.time_us,
-                     metrics->string_tests[s].first_signature.heap_used,
-                     metrics->string_tests[s].first_signature.stack_used);
-            for (int i = 0; i < NUM_SIGN_TESTS - 1; i++) {
-                ESP_LOGI(TAG, "%s,Sign,%zu,Subsequent,%d,%lld,%zu,%zu",
-                         config->name, metrics->string_tests[s].string_size, i + 1,
-                         metrics->string_tests[s].subsequent_signatures[i].time_us,
-                         metrics->string_tests[s].subsequent_signatures[i].heap_used,
-                         metrics->string_tests[s].subsequent_signatures[i].stack_used);
-            }
-            ESP_LOGI(TAG, "%s,Verify,%zu,First,0,%lld,%zu,%zu",
-                     config->name, metrics->string_tests[s].string_size,
-                     metrics->string_tests[s].first_verification.time_us,
-                     metrics->string_tests[s].first_verification.heap_used,
-                     metrics->string_tests[s].first_verification.stack_used);
-            for (int i = 0; i < NUM_VERIFY_TESTS - 1; i++) {
-                ESP_LOGI(TAG, "%s,Verify,%zu,Subsequent,%d,%lld,%zu,%zu",
-                         config->name, metrics->string_tests[s].string_size, i + 1,
-                         metrics->string_tests[s].subsequent_verifications[i].time_us,
-                         metrics->string_tests[s].subsequent_verifications[i].heap_used,
-                         metrics->string_tests[s].subsequent_verifications[i].stack_used);
-            }
-        }
-    }
-
-    ESP_LOGI(TAG, "\n=======================================================");
-    ESP_LOGI(TAG, "             FIM DO BENCHMARK PQC                     ");
-    ESP_LOGI(TAG, "=======================================================");
+    print_config_summary(config, plan, &kg, &sg, &vf);
 }
 
 // ============================================================
 // ORQUESTRAÇÃO
 // ============================================================
 static void run_pqc_bench() {
-    int all_configs = sizeof(pqc_configs) / sizeof(TestConfig);
-    int num_configs  = (all_configs < FAST_MAX_CONFIGS) ? all_configs : FAST_MAX_CONFIGS;
+    int num_configs = sizeof(pqc_configs) / sizeof(TestConfig);
 
 #define LED_PIN GPIO_NUM_8
     gpio_set_direction(LED_PIN, GPIO_MODE_OUTPUT);
 
 #ifdef FAST_BENCH
-    ESP_LOGI(TAG, "*** FAST_BENCH: %d configs, %d keygens, %d strings ***",
-             num_configs, NUM_KEY_GENERATIONS, FAST_MAX_STRINGS);
+    ESP_LOGI(TAG, "*** FAST_BENCH: %d configs (N reduzido p/ smoke test) ***", num_configs);
 #endif
 
     ESP_LOGI(TAG, "\n>>> FASE 1: PROFILING DE MEMÓRIA <<<");
@@ -483,18 +566,23 @@ static void run_pqc_bench() {
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 
-    ESP_LOGI(TAG, "\n>>> FASE 2: PERFORMANCE <<<");
+    // Cabeçalho CSV emitido UMA vez antes dos dados: capture_c6.py só passa a
+    // gravar o CSV após vê-lo (bench_energia.py casa as linhas direto e ignora).
+    ESP_LOGI(TAG, "\n>>> FASE 2: PERFORMANCE (streaming CSV) <<<");
+    ESP_LOGI(TAG, "Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed");
     for (int cfg = 0; cfg < num_configs; cfg++) {
         ESP_LOGI(TAG, "##PROGRESS## fase=2 cfg=%d total=%d name=%s",
                  cfg + 1, num_configs, pqc_configs[cfg].name);
         gpio_set_level(LED_PIN, cfg % 2);
-        execute_silent_measurements(&pqc_configs[cfg]);
+        execute_streaming_measurements(&pqc_configs[cfg]);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 
     gpio_set_level(LED_PIN, 0);
     vTaskDelay(pdMS_TO_TICKS(1000));
-    print_all_results();
+    ESP_LOGI(TAG, "\n=======================================================");
+    ESP_LOGI(TAG, "             FIM DO BENCHMARK PQC                     ");
+    ESP_LOGI(TAG, "=======================================================");
 }
 
 // ============================================================
@@ -508,6 +596,15 @@ extern "C" void app_main(void) {
     ESP_LOGI(TAG, "  ML-DSA | Falcon | SPHINCS+ | SLH-DSA                ");
     ESP_LOGI(TAG, "=======================================================");
     ESP_LOGI(TAG, "Heap inicial: %lu bytes", heap_caps_get_free_size(MALLOC_CAP_8BIT));
+
+    // Reprodutibilidade: registra a config de RNG da liboqs (semente fixa por
+    // execução por padrão; ver LiboqsModule.cpp). Copie o seed para o relatório.
+    ESP_LOGI(TAG, "##RNG_SEED## seed=%lu mode=%s", liboqs_rng_seed_value(), liboqs_rng_mode());
+
+    // Calibração da medição de stack antes de qualquer benchmark (provê lastro
+    // de que a unidade está em bytes e o "* 4" não regrediu).
+    run_stack_calibration();
+
     ESP_LOGI(TAG, "Iniciando em 5 segundos...");
 
     vTaskDelay(pdMS_TO_TICKS(5000));

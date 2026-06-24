@@ -8,6 +8,14 @@ PQC_N    ?= 10
 
 _IDF = . $(IDF_DIR)/export.sh > /dev/null 2>&1
 
+# Overrides opcionais (só entram no env se você passar na linha de make):
+#   N estratificado do bench PQC (ver bench_pqc.cpp / main/CMakeLists.txt):
+#     N_DETERMINISTIC (30) N_SIGN_SWEEP (100) N_SIGN_TAIL (1000) N_KEYGEN_STOCH (1000)
+#   RNG da liboqs (ver components/CryptoAPI): PQC_RNG_SEED (20260623) LIBOQS_HW_RNG
+# Ex.: make pqc-report N_KEYGEN_STOCH=300        # Falcon KeyGen mais curto (~37min)
+#      make pqc-report N_SIGN_TAIL=1000 PQC_RNG_SEED=42
+export N_DETERMINISTIC N_SIGN_SWEEP N_SIGN_TAIL N_KEYGEN_STOCH PQC_RNG_SEED LIBOQS_HW_RNG
+
 .PHONY: all bench fast-bench build flash fast-build fast-flash capture power monitor clean help \
         pqc-bench pqc-fast-bench pqc-build pqc-fast-build pqc-flash pqc-fast-flash pqc-report
 
@@ -50,10 +58,11 @@ fast-flash: fast-build
 	@FAST_BENCH=1 $(_IDF) && FAST_BENCH=1 idf.py -p $(PORT_C6) flash
 
 ## ─── PQC completo + energia + relatório final único ────────────────────────
-## Executa TUDO de uma vez (N=10 por padrão, escopo curado): build → grava →
-## captura conjunta (bench no C6 + potência no INA226) → relatório Markdown.
-## Totalmente automático: bench_energia.py reseta o C6 sozinho (sem hard reset).
-## N customizável: make pqc-report PQC_N=20  (ou PQC_N=30)
+## Executa TUDO de uma vez (N ESTRATIFICADO por classe de variância — ver
+## bench_pqc.cpp): build → grava → captura conjunta (bench no C6 + potência no
+## INA226) → relatório Markdown. Automático: bench_energia.py reseta o C6 sozinho.
+## ATENÇÃO: com os defaults (Falcon KeyGen N=1000, ML-DSA Sign cauda N=1000) a
+## bancada leva HORAS. Para encurtar: make pqc-report N_KEYGEN_STOCH=300
 pqc-report: pqc-flash
 	@echo ""
 	@echo "================================================="
@@ -102,6 +111,32 @@ pqc-flash: pqc-build
 pqc-fast-flash: pqc-fast-build
 	@PQC_BENCH=1 FAST_BENCH=1 $(_IDF) && PQC_BENCH=1 FAST_BENCH=1 idf.py -p $(PORT_C6) flash
 
+## NOTA: a coleta de cauda do ML-DSA agora faz parte do desenho estratificado
+## padrão (plan_for() em bench_pqc.cpp emite o bloco Type=TailFixed256 em 256 B).
+## Não há mais alvo/modo FOCUS dedicado — um único build cobre todo o desenho.
+
+## ─── Baseline CLÁSSICO com energia, mesma bancada da PQC (T6) ───────────────
+## Flasha o firmware clássico (ECDSA P-256 HW + micro-ecc SW puro + Ed25519 +
+## RSA-2048) e roda a captura conjunta + relatório, idêntico ao pqc-report.
+## Reset automático (DTR/RTS) — sem hard reset manual.
+report: flash
+	@echo ""
+	@echo "================================================="
+	@echo "  [REPORT CLÁSSICO] Firmware gravado. Captura"
+	@echo "  conjunta (bench + INA226) — reset automático."
+	@echo "================================================="
+	@echo ""
+	@$(PYTHON) bench_energia.py $(PORT_C6) $(PORT_INA)
+	@$(PYTHON) gerar_relatorio.py
+	@echo ""
+	@echo "  >>> Relatório final: resultados_energia/energia_<ts>_relatorio.md"
+
+## ─── Footprint de Flash por esquema (T2) — só build, sem hardware ───────────
+## Compila baseline + 1 build por esquema isolado e tabula o Flash incremental.
+## Lento (vários builds). Use --dry-run antes para conferir o plano.
+flash-footprint:
+	@$(PYTHON) tools/flash_footprint.py --idf-dir $(IDF_DIR)
+
 ## ────────────────────────────────────────────────────────────────────────────
 ## Apenas captura (firmware já gravado — pressione reset manualmente)
 capture:
@@ -139,10 +174,11 @@ help:
 	@echo "  make pqc-flash      — compilar + gravar firmware PQC"
 	@echo "  make pqc-fast-flash — compilar + gravar firmware PQC (rápido)"
 	@echo ""
-	@echo "  pqc-report/pqc-bench/pqc-build/pqc-flash aceitam PQC_N (default 10):"
-	@echo "  make pqc-report PQC_N=10   — padrão (~26 min de bancada)"
-	@echo "  make pqc-report PQC_N=20   — ~51 min"
-	@echo "  make pqc-report PQC_N=30   — ~1h16"
+	@echo "  N estratificado (um build cobre tudo) — overrides por env:"
+	@echo "    N_DETERMINISTIC=30  N_SIGN_SWEEP=100  N_SIGN_TAIL=1000  N_KEYGEN_STOCH=1000"
+	@echo "  make pqc-report                      — defaults (HORAS: Falcon KeyGen N=1000)"
+	@echo "  make pqc-report N_KEYGEN_STOCH=300   — Falcon KeyGen mais curto (~37min)"
+	@echo "  RNG: PQC_RNG_SEED=<int> (default 20260623)  LIBOQS_HW_RNG=1 (RNG de HW)"
 	@echo ""
 	@echo "  ── Utilitários ──"
 	@echo "  make capture      — capturar (C6 já gravado, press reset)"
