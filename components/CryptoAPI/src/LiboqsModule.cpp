@@ -217,13 +217,16 @@ int LiboqsModule::init(Algorithms algorithm, Hashes hash, size_t length_of_shake
         return -1;
     }
 
-    // Use ESP32 hardware RNG
+    // Registra o RNG customizado (CTR_DRBG determinístico por default;
+    // RNG de HW com -DLIBOQS_HW_RNG=1 — ver bloco no topo deste arquivo).
     OQS_randombytes_custom_algorithm(oqs_esp32_randombytes);
 
     commons.set_chosen_algorithm(algorithm);
     commons.set_chosen_hash(hash);
 
-    ESP_LOGI(TAG, "Initialized liboqs with %s", alg_name);
+    // ESP_LOGD: init() roda dentro da janela cronometrada de KeyGen do bench —
+    // um ESP_LOGI aqui (~5 ms de UART) inflaria todas as medições de KeyGen PQC.
+    ESP_LOGD(TAG, "Initialized liboqs with %s", alg_name);
     return 0;
 }
 
@@ -245,27 +248,31 @@ int LiboqsModule::gen_keys()
 {
     if (!sig_ctx) return -1;
 
-    unsigned long start_time = esp_timer_get_time() / 1000;
-    
-    if (public_key) free(public_key);
-    if (secret_key) free(secret_key);
+    if (public_key) { free(public_key); public_key = nullptr; }
+    if (secret_key) { free(secret_key); secret_key = nullptr; }
 
     public_key = (unsigned char *)malloc(sig_ctx->length_public_key);
     secret_key = (unsigned char *)malloc(sig_ctx->length_secret_key);
-
-    OQS_STATUS status = OQS_SIG_keypair(sig_ctx, public_key, secret_key);
-    
-    unsigned long end_time = esp_timer_get_time() / 1000;
-    // commons.print_elapsed_time(start_time, end_time, "liboqs_gen_keys");
-
-    if (status != OQS_SUCCESS)
+    if (!public_key || !secret_key)
     {
-        ESP_LOGE(TAG, "OQS_SIG_keypair failed");
-        return -1;
+        ESP_LOGE(TAG, "Sem heap para chaves (pub=%zu sec=%zu)",
+                 sig_ctx->length_public_key, sig_ctx->length_secret_key);
+        goto fail;
     }
 
-    // commons.log_success("gen_keys");
+    if (OQS_SIG_keypair(sig_ctx, public_key, secret_key) != OQS_SUCCESS)
+    {
+        ESP_LOGE(TAG, "OQS_SIG_keypair failed");
+        goto fail;
+    }
     return 0;
+
+fail:
+    // Zera os ponteiros para que sign()/verify() (que checam !secret_key /
+    // !public_key) recusem operar com chave-lixo após uma falha de keygen.
+    if (public_key) { free(public_key); public_key = nullptr; }
+    if (secret_key) { free(secret_key); secret_key = nullptr; }
+    return -1;
 }
 
 int LiboqsModule::sign(const unsigned char *message, size_t message_length, unsigned char *signature, size_t *signature_length)

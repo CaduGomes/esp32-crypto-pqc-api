@@ -24,7 +24,8 @@ int MicroeccModule::init(Algorithms _, Hashes hash, size_t __)
   uECC_set_rng(&MicroeccModule::rng_function);
 
   unsigned long end_time = esp_timer_get_time() / 1000;
-  ESP_LOGI(TAG, "microecc_init completed in %lu ms", end_time - start_time);
+  // ESP_LOGD: init/gen_keys rodam dentro da janela cronometrada do bench.
+  ESP_LOGD(TAG, "microecc_init completed in %lu ms", end_time - start_time);
 
   commons.log_success("init");
   return 0;
@@ -59,7 +60,7 @@ int MicroeccModule::gen_keys()
   }
 
   unsigned long end_time = esp_timer_get_time() / 1000;
-  ESP_LOGI(TAG, "microecc_gen_keys completed in %lu ms", end_time - start_time);
+  ESP_LOGD(TAG, "microecc_gen_keys completed in %lu ms", end_time - start_time);
 
   commons.log_success("gen_keys");
   return 0;

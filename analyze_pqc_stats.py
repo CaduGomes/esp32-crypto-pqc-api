@@ -63,6 +63,7 @@ def load_rows(paths):
                             "config": fields[0],
                             "operation": fields[1],
                             "string_size": int(fields[2]),
+                            "type": fields[3],
                             "time_us": int(fields[5]),
                             "heap": int(fields[6]),
                             "stack": int(fields[7]),
@@ -74,12 +75,19 @@ def load_rows(paths):
 
 
 def aggregate(rows):
-    """Agrupa por (config, operation, string_size). Junta First+Subsequent."""
+    """Agrupa por (config, operation, string_size, tail?).
+
+    First/Subsequent (bench clássico) são JUNTADOS num grupo só; o bloco de
+    cauda do ML-DSA (Type=TailFixed256, N=1000 em 256 B) fica num grupo
+    SEPARADO do sweep — misturá-los daria n=1100 em 256 B vs n=100 nos demais
+    tamanhos, desequilibrando qualquer comparação/regressão por tamanho.
+    """
     groups = defaultdict(list)
     for r in rows:
-        groups[(r["config"], r["operation"], r["string_size"])].append(r)
+        tail = r.get("type", "") == "TailFixed256"
+        groups[(r["config"], r["operation"], r["string_size"], tail)].append(r)
     out = []
-    for (config, op, size), items in groups.items():
+    for (config, op, size, tail), items in groups.items():
         times = [it["time_us"] for it in items if it["time_us"] > 0]
         if not times:
             continue
@@ -91,6 +99,7 @@ def aggregate(rows):
                 "config": config,
                 "operation": op,
                 "string_size": size,
+                "tail": tail,
                 "n": len(times),
                 "mean_us": mean,
                 "std_us": std,
@@ -105,13 +114,14 @@ def aggregate(rows):
             }
         )
     op_order = {"KeyGen": 0, "Sign": 1, "Verify": 2}
-    out.sort(key=lambda d: (d["config"], op_order.get(d["operation"], 9), d["string_size"]))
+    out.sort(key=lambda d: (d["config"], op_order.get(d["operation"], 9),
+                            d["string_size"], d["tail"]))
     return out
 
 
 def write_csv(stats, out_path):
     cols = [
-        "Config", "Operation", "StringSize", "N",
+        "Config", "Operation", "StringSize", "Block", "N",
         "Mean_us", "Std_us", "CV_pct", "Min_us",
         "Median_us", "P95_us", "P99_us", "Max_us",
         "MeanHeap", "MeanStack",
@@ -121,7 +131,8 @@ def write_csv(stats, out_path):
         w.writerow(cols)
         for s in stats:
             w.writerow([
-                s["config"], s["operation"], s["string_size"], s["n"],
+                s["config"], s["operation"], s["string_size"],
+                "Tail256" if s["tail"] else "Sweep", s["n"],
                 f"{s['mean_us']:.1f}", f"{s['std_us']:.1f}", f"{s['cv_pct']:.1f}",
                 s["min_us"], f"{s['median_us']:.1f}",
                 f"{s['p95_us']:.1f}", f"{s['p99_us']:.1f}", s["max_us"],
@@ -131,15 +142,16 @@ def write_csv(stats, out_path):
 
 def print_table(stats):
     hdr = (
-        f"{'Config':<26} {'Op':<7} {'Size':>5} {'N':>3} "
+        f"{'Config':<26} {'Op':<7} {'Size':>5} {'Blk':<5} {'N':>4} "
         f"{'Mean(ms)':>9} {'Std':>7} {'CV%':>6} "
         f"{'P95(ms)':>9} {'P99(ms)':>9} {'Max(ms)':>9}"
     )
     print(hdr)
     print("-" * len(hdr))
     for s in stats:
+        blk = "tail" if s["tail"] else "sweep"
         print(
-            f"{s['config']:<26} {s['operation']:<7} {s['string_size']:>5} {s['n']:>3} "
+            f"{s['config']:<26} {s['operation']:<7} {s['string_size']:>5} {blk:<5} {s['n']:>4} "
             f"{s['mean_us']/1000:>9.2f} {s['std_us']/1000:>7.2f} {s['cv_pct']:>6.1f} "
             f"{s['p95_us']/1000:>9.2f} {s['p99_us']/1000:>9.2f} {s['max_us']/1000:>9.2f}"
         )

@@ -2,7 +2,8 @@
 """
 Captura a saída serial do ESP32-C6 (benchmark de criptografia) para um arquivo.
 
-O firmware imprime, na Fase 3, o CSV de resultados com o cabeçalho:
+O firmware imprime o CSV de resultados (clássico: bloco na Fase 3; PQC:
+streaming durante a Fase 2) com o cabeçalho:
     Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
 
 Este script grava TODO o log (com timestamps de boot do IDF) em
@@ -27,10 +28,10 @@ PORT = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyACM0"
 BAUD = 115200
 OUTDIR = "resultados_c6"
 
-# Cabeçalho exato do CSV impresso pelo firmware (main.cpp, Fase 3)
+# Cabeçalho exato do CSV impresso pelo firmware (main.cpp e bench_pqc.cpp)
 CSV_HEADER = "Config,Operation,StringSize,Type,Iteration"
 
-# Mensagem impressa pelo firmware ao terminar todos os benchmarks (main.cpp:651)
+# Mensagem impressa pelo firmware ao terminar todos os benchmarks
 DONE_MARKER = "BENCHMARK FINALIZADO"
 
 # Marcadores de progresso inseridos no firmware

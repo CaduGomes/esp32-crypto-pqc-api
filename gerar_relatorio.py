@@ -8,6 +8,16 @@ do bench_energia.py:
   - Pegada de memória (heap e stack por operação; tamanhos de chave/assinatura);
   - Energia (E = P × t): total (comparável ao Lima) e líquida (descontando idle).
 
+Semântica da agregação (por config, operação):
+  - Linhas KeyGen/Sign/Verify agregam TODOS os tamanhos de mensagem do sweep
+    (Type=Full), com peso igual por tamanho; o bloco de cauda do ML-DSA
+    (Type=TailFixed256, N alto só em 256 B) fica FORA dessas linhas e aparece
+    numa linha própria "Sign (cauda 256 B)" — é dele que saem os p95/p99 com
+    IC estreito. Misturar cauda e sweep faria a média do ML-DSA ser dominada
+    por 256 B, incomparável com os demais esquemas.
+  - A energia usa o MESMO tempo médio da linha (E = P_média_config × t_médio),
+    idêntico ao critério do analyze_energia.py.
+
 Uso:
     python3 gerar_relatorio.py [resultados_energia/energia_<ts>]
     (sem argumento: usa a captura mais recente em resultados_energia/)
@@ -20,7 +30,7 @@ import statistics
 import sys
 from collections import defaultdict
 
-from analyze_pqc_stats import load_rows, aggregate
+from analyze_pqc_stats import load_rows, percentile
 from analyze_energia import load_ina, load_marks, mwh
 
 OP_ORDER = {"KeyGen": 0, "Sign": 1, "Verify": 2}
@@ -74,6 +84,59 @@ def parse_artifacts(base):
     return sizes
 
 
+def op_stats(items, t_mean_us):
+    """Estatísticas de uma linha do relatório sobre uma lista de rows."""
+    times = [r["time_us"] for r in items]
+    return {
+        "n": len(times),
+        "mean_us": t_mean_us,
+        "p95_us": percentile(times, 95),
+        "p99_us": percentile(times, 99),
+        "mean_heap": statistics.fmean([r["heap"] for r in items]),
+        "mean_stack": statistics.fmean([r["stack"] for r in items]),
+    }
+
+
+def aggregate_report(raw):
+    """Retorna (configs_na_ordem, {config: [(rótulo_op, stats), ...]}).
+
+    Sweep (Type != TailFixed256): agrega tamanhos com peso igual por tamanho
+    (média das médias). Cauda (TailFixed256): linha separada.
+    """
+    sweep = defaultdict(lambda: defaultdict(list))  # (cfg,op) -> size -> [row]
+    tails = defaultdict(list)                       # (cfg,op) -> [row]
+    order = []                                      # configs na ordem do firmware
+    for r in raw:
+        if r["time_us"] <= 0:
+            continue
+        if r["config"] not in order:
+            order.append(r["config"])
+        key = (r["config"], r["operation"])
+        if r.get("type") == "TailFixed256":
+            tails[key].append(r)
+        else:
+            sweep[key][r["string_size"]].append(r)
+
+    by_cfg = defaultdict(list)
+    for cfg in order:
+        for op in sorted({k[1] for k in list(sweep) + list(tails) if k[0] == cfg},
+                         key=lambda o: OP_ORDER.get(o, 9)):
+            key = (cfg, op)
+            if key in sweep:
+                items = [r for rows in sweep[key].values() for r in rows]
+                # média das médias por tamanho — peso igual por tamanho,
+                # robusto a N desigual (mesmo critério do analyze_energia.py)
+                t_mean = statistics.fmean(
+                    [statistics.fmean([r["time_us"] for r in rows])
+                     for rows in sweep[key].values()])
+                by_cfg[cfg].append((op, op_stats(items, t_mean)))
+            if key in tails:
+                items = tails[key]
+                t_mean = statistics.fmean([r["time_us"] for r in items])
+                by_cfg[cfg].append((f"{op} (cauda 256 B)", op_stats(items, t_mean)))
+    return order, by_cfg
+
+
 def main():
     base = (sys.argv[1] if len(sys.argv) > 1 else latest_base())
     if not base:
@@ -81,24 +144,24 @@ def main():
         return 1
     base = base.rstrip("_")
 
-    stats = aggregate(load_rows([f"{base}_c6.csv"]))
+    raw = load_rows([f"{base}_c6.csv"])
+    if not raw:
+        print(f"Sem linhas de dados em {base}_c6.csv.", file=sys.stderr)
+        return 1
+    seen, by_cfg = aggregate_report(raw)
     energy, idle = energy_per_config(base)
     artifacts = parse_artifacts(base)
-
-    # agrupa stats por config
-    by_cfg = defaultdict(dict)
-    for s in stats:
-        by_cfg[s["config"]][s["operation"]] = s
 
     ts = base.split("energia_")[-1]
     out = [f"# Relatório de Benchmark PQC — ESP32-C6\n",
            f"_Captura: `{ts}` · idle de referência: **{idle:.1f} mW** "
            f"· energia por E = P × t (método Lima 2025)_\n",
            "Energia **total** usa a potência total (comparável ao baseline clássico); "
-           "**líquida** desconta o idle (custo puro da cripto).\n"]
+           "**líquida** desconta o idle (custo puro da cripto).\n",
+           "Linhas KeyGen/Sign/Verify agregam os 9 tamanhos de mensagem com peso "
+           "igual por tamanho (bloco de cauda excluído); a linha **Sign (cauda "
+           "256 B)** traz o bloco TailFixed256 (N alto, p95/p99 com IC estreito).\n"]
 
-    # ordena configs preservando a ordem do firmware (núcleo primeiro)
-    seen = [c for c in dict.fromkeys(s["config"] for s in stats)]
     for cfg in seen:
         out.append(f"\n## {cfg}\n")
         if cfg in artifacts:
@@ -112,26 +175,26 @@ def main():
         out.append("\n| Operação | N | Tempo méd (ms) | p95 (ms) | p99 (ms) | "
                    "Heap (B) | Stack (B) | E_total (mWh) | E_líq (mWh) |")
         out.append("|---|--:|--:|--:|--:|--:|--:|--:|--:|")
-        for op in sorted(by_cfg[cfg], key=lambda o: OP_ORDER.get(o, 9)):
-            s = by_cfg[cfg][op]
+        for label, s in by_cfg[cfg]:
             if pm is not None:
                 et = f"{mwh(pm, s['mean_us']):.5f}"
                 el = f"{mwh(pl, s['mean_us']):.5f}"
             else:
                 et = el = "—"
-            out.append(f"| {op} | {s['n']} | {s['mean_us']/1000:.2f} | "
+            out.append(f"| {label} | {s['n']} | {s['mean_us']/1000:.2f} | "
                        f"{s['p95_us']/1000:.2f} | {s['p99_us']/1000:.2f} | "
                        f"{s['mean_heap']:.0f} | {s['mean_stack']:.0f} | {et} | {el} |")
 
-    # sumário comparativo (energia total por operação)
+    # sumário comparativo (energia total por operação; só sweep, sem cauda)
     out.append("\n## Sumário — energia total por operação (mWh)\n")
     out.append("| Algoritmo | KeyGen | Sign | Verify |")
     out.append("|---|--:|--:|--:|")
     for cfg in seen:
         e = energy.get(cfg, {})
         pm = e.get("p_med")
+        ops = dict(by_cfg[cfg])
         def cell(op):
-            s = by_cfg[cfg].get(op)
+            s = ops.get(op)
             return f"{mwh(pm, s['mean_us']):.5f}" if (s and pm is not None) else "—"
         out.append(f"| {cfg} | {cell('KeyGen')} | {cell('Sign')} | {cell('Verify')} |")
 

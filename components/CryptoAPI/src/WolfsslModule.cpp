@@ -76,8 +76,8 @@ int WolfsslModule::init(Algorithms algorithm, Hashes hash, size_t length_of_shak
   }
 
   unsigned long end_time = esp_timer_get_time() / 1000;
-  // Apenas log de tempo, não memória
-  ESP_LOGI(TAG, "wolfssl_init completed in %lu ms", end_time - start_time);
+  // ESP_LOGD: init/gen_keys rodam dentro da janela cronometrada do bench.
+  ESP_LOGD(TAG, "wolfssl_init completed in %lu ms", end_time - start_time);
 
   commons.log_success("init");
   return 0;
@@ -125,7 +125,7 @@ int WolfsslModule::gen_keys()
   }
 
   unsigned long end_time = esp_timer_get_time() / 1000;
-  ESP_LOGI(TAG, "wolfssl_gen_keys completed in %lu ms", end_time - start_time);
+  ESP_LOGD(TAG, "wolfssl_gen_keys completed in %lu ms", end_time - start_time);
 
   commons.log_success("gen_keys");
   return 0;
@@ -146,7 +146,7 @@ int WolfsslModule::gen_rsa_keys(unsigned int rsa_key_size, int rsa_exponent)
   }
 
   unsigned long end_time = esp_timer_get_time() / 1000;
-  ESP_LOGI(TAG, "wolfssl_gen_rsa_keys completed in %lu ms", end_time - start_time);
+  ESP_LOGD(TAG, "wolfssl_gen_rsa_keys completed in %lu ms", end_time - start_time);
 
   commons.log_success("gen_keys");
   return 0;

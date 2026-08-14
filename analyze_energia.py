@@ -9,8 +9,10 @@ os tempos de KeyGen/Sign/Verify medidos pelo bench (CSV do C6):
 
     E_op (mWh) = P_média_config (mW) × t_op (h)
 
-Reporta energia por KeyGen, por Sign e por Verify (Sign/Verify agregam os tamanhos),
-mesma granularidade do baseline.
+Reporta energia por KeyGen, por Sign e por Verify. Sign/Verify agregam os tamanhos
+como MÉDIA DAS MÉDIAS por tamanho (peso igual por tamanho) e EXCLUEM o bloco de
+cauda Type=TailFixed256 — sem isso, o N estratificado faria a média do ML-DSA Sign
+ser dominada pelas 1000 amostras de 256 B, incomparável com o Falcon.
 
 Uso:
     python3 analyze_energia.py resultados_energia/energia_<ts>
@@ -61,16 +63,28 @@ def load_marks(path):
 
 
 def load_c6_times(path):
-    """Retorna {(config, op): [time_us, ...]} agregando todos os tamanhos."""
-    times = defaultdict(list)
+    """Retorna {(config, op): [média_por_tamanho_us, ...]}.
+
+    Exclui o bloco de cauda (Type=TailFixed256) e agrega como MÉDIA DAS MÉDIAS
+    por tamanho: com o N estratificado (ex.: ML-DSA Sign com 1000 amostras extras
+    só em 256 B), juntar as amostras cruas faria a média do ML-DSA ser dominada
+    por 256 B enquanto a do Falcon é uniforme nos 9 tamanhos — E_op não seria
+    comparável entre esquemas. Cada tamanho pesa igual, independente do N.
+    """
+    per_size = defaultdict(lambda: defaultdict(list))  # (cfg,op) -> size -> [t]
     with open(path, newline="") as fh:
         for d in csv.DictReader(fh):
             try:
                 t = int(d["Time_us"])
+                size = int(d["StringSize"])
             except (ValueError, KeyError):
                 continue
-            if t > 0:
-                times[(d["Config"], d["Operation"])].append(t)
+            if t <= 0 or d.get("Type") == "TailFixed256":
+                continue
+            per_size[(d["Config"], d["Operation"])][size].append(t)
+    times = {}
+    for key, sizes in per_size.items():
+        times[key] = [statistics.fmean(v) for v in sizes.values()]
     return times
 
 

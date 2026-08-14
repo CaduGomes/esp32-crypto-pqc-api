@@ -161,8 +161,10 @@ void CryptoApiCommons::read_file(const char *file_path, unsigned char *buffer, s
 
     if (read_size != buffer_size)
     {
-      ESP_LOGE(TAG, "Failed to read entire file: %s", file_path);
-      free(buffer);
+      // NÃO dar free(buffer): o buffer pertence ao caller (pode ser stack ou
+      // continuar em uso) — liberar aqui causaria use-after-free/crash.
+      ESP_LOGE(TAG, "Failed to read entire file: %s (%zu de %zu bytes)",
+               file_path, read_size, buffer_size);
       return;
     }
 
@@ -200,7 +202,10 @@ long CryptoApiCommons::get_file_size(const char *file_path)
 
 void CryptoApiCommons::log_success(const char *msg)
 {
-  ESP_LOGI(TAG, "SUCCESS AT %s", msg);
+  // ESP_LOGD (não LOGI): este log é chamado DENTRO de init/gen_keys/sign/verify,
+  // que são regiões cronometradas pelo benchmark — um ESP_LOGI bloqueante na UART
+  // (~2-5 ms @115200) inflaria toda medição dos backends clássicos.
+  ESP_LOGD(TAG, "SUCCESS AT %s", msg);
 }
 
 void CryptoApiCommons::log_error(const char *msg)

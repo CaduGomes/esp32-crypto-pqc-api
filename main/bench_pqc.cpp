@@ -457,6 +457,15 @@ static void execute_streaming_measurements(TestConfig *config) {
     // O contexto/chaves da última KeyGen seguem vivos para Sign/Verify.
 
     size_t sig_size = (size_t)crypto_api.get_signature_size();
+    // Se a última KeyGen falhou, o contexto está inválido (sig_size == 0):
+    // pular Sign/Verify em vez de rodar centenas de iterações fadadas ao erro.
+    if (sig_size == 0) {
+        ESP_LOGE(TAG, "Contexto invalido apos KeyGen — pulando Sign/Verify de %s",
+                 config->name);
+        crypto_api.close();
+        print_config_summary(config, plan, &kg, &sg, &vf);
+        return;
+    }
 
     // ── SIGN + VERIFY por tamanho de mensagem (Type=Full) ───────────────────
     for (int s = 0; s < NUM_TEST_STRINGS; s++) {
@@ -512,7 +521,7 @@ static void execute_streaming_measurements(TestConfig *config) {
 
     // ── BLOCO DE CAUDA: ML-DSA Sign FIXO em 256 B (Type=TailFixed256) ───────
     // N grande num único tamanho → p95/p99 com IC estreito, isolado do efeito de
-    // tamanho. O marcador na coluna Type permite ao analise_estatistica.py
+    // tamanho. O marcador na coluna Type permite ao analyze_pqc_stats.py
     // separar este bloco do sweep de 256 B (mesma config/op/tamanho).
     if (plan.n_sign_tail > 0) {
         const int s256 = 3;  // índice de 256 B em test_string_sizes[] {32,64,128,256,...}

@@ -4,7 +4,6 @@ PORT_C6  ?= /dev/ttyACM0
 PORT_INA ?= /dev/ttyACM1
 IDF_DIR  ?= $(HOME)/esp/v5.5.1/esp-idf
 PYTHON   ?= python3
-PQC_N    ?= 10
 
 _IDF = . $(IDF_DIR)/export.sh > /dev/null 2>&1
 
@@ -77,7 +76,7 @@ pqc-report: pqc-flash
 
 ## ─── Benchmark PQC (apenas pós-quânticos) ──────────────────────────────────
 ## Escopo curado: 6 algoritmos (ML-DSA-44/65/87, Falcon-512/1024, SPHINCS+-128F)
-## N customizável: make pqc-bench PQC_N=20  (ou PQC_N=30)
+## N estratificado por (esquema, operação) — overrides: N_DETERMINISTIC etc.
 pqc-bench: pqc-flash
 	@echo ""
 	@echo "================================================="
@@ -88,7 +87,7 @@ pqc-bench: pqc-flash
 	@echo ""
 	@$(PYTHON) capture_c6.py $(PORT_C6)
 
-## PQC rápido: só ML-DSA + Falcon, 2 iterações, 2 tamanhos de mensagem
+## PQC smoke test: mesmos 6 algoritmos e 9 tamanhos, N mínimo (2/2/4/4)
 pqc-fast-bench: pqc-fast-flash
 	@echo ""
 	@echo "================================================="
@@ -100,13 +99,13 @@ pqc-fast-bench: pqc-fast-flash
 	@$(PYTHON) capture_c6.py $(PORT_C6)
 
 pqc-build:
-	@PQC_BENCH=1 PQC_N=$(PQC_N) $(_IDF) && PQC_BENCH=1 PQC_N=$(PQC_N) idf.py reconfigure build
+	@PQC_BENCH=1 $(_IDF) && PQC_BENCH=1 idf.py reconfigure build
 
 pqc-fast-build:
 	@PQC_BENCH=1 FAST_BENCH=1 $(_IDF) && PQC_BENCH=1 FAST_BENCH=1 idf.py reconfigure build
 
 pqc-flash: pqc-build
-	@PQC_BENCH=1 PQC_N=$(PQC_N) $(_IDF) && PQC_BENCH=1 PQC_N=$(PQC_N) idf.py -p $(PORT_C6) flash
+	@PQC_BENCH=1 $(_IDF) && PQC_BENCH=1 idf.py -p $(PORT_C6) flash
 
 pqc-fast-flash: pqc-fast-build
 	@PQC_BENCH=1 FAST_BENCH=1 $(_IDF) && PQC_BENCH=1 FAST_BENCH=1 idf.py -p $(PORT_C6) flash

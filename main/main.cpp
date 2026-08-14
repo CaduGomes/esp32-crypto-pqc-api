@@ -17,6 +17,7 @@
 #include "../experiments/test_strings_exact.h"
 #include <driver/gpio.h>
 #include <cmath>
+#include <algorithm>
 
 static const char *TAG = "CryptoTest";
 
@@ -456,32 +457,32 @@ typedef struct {
     int64_t std_dev;
 } TimeStats;
 
+// NOTA: ordena `values` in-place (necessário para a mediana ser a mediana de
+// verdade, e não a amostra do meio na ordem cronológica).
 TimeStats calculate_stats(int64_t* values, int count) {
     TimeStats stats = {0};
     if (count == 0) return stats;
-    
+
+    std::sort(values, values + count);
     stats.min = values[0];
-    stats.max = values[0];
+    stats.max = values[count - 1];
+    stats.median = (count % 2) ? values[count / 2]
+                               : (values[count / 2 - 1] + values[count / 2]) / 2;
+
     int64_t sum = 0;
-    
     for (int i = 0; i < count; i++) {
-        int64_t val = values[i];
-        if (val < stats.min) stats.min = val;
-        if (val > stats.max) stats.max = val;
-        sum += val;
+        sum += values[i];
     }
-    
     stats.avg = sum / count;
-    
-    int64_t variance_sum = 0;
+
+    double variance_sum = 0.0;
     for (int i = 0; i < count; i++) {
-        int64_t diff = values[i] - stats.avg;
+        double diff = (double)(values[i] - stats.avg);
         variance_sum += diff * diff;
     }
-    stats.std_dev = (int64_t)sqrt((double)(variance_sum / count));
-    
-    stats.median = values[count / 2];
-    
+    // Desvio AMOSTRAL (n-1), alinhado ao analyze_pqc_stats.py (statistics.stdev).
+    stats.std_dev = (count > 1) ? (int64_t)sqrt(variance_sum / (count - 1)) : 0;
+
     return stats;
 }
 
