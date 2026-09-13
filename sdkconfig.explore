@@ -1,0 +1,10 @@
+# Overlay do modo exploratório (make pqc-explore*) — aplicado POR CIMA de
+# sdkconfig.defaults, num diretório de build separado (build_explore/), para
+# que as condições de memória do firmware DA TESE fiquem intactas: o heap
+# disponível muda com o tamanho da stack, e T1 mede heap.
+#
+# MAYO aloca a struct sk_t/P inteira na STACK (~145 KB para MAYO-1) e o crash
+# observado em 07/set/2026 mostrou pico >214 KB — os 200 KB do build da tese
+# não bastam. 320 KB dá margem; sobram ~111 KB de heap, suficiente para as
+# assinaturas deste conjunto (a maior é a do SPHINCS+, 17 KB).
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=327680

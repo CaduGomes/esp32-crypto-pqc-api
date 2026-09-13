@@ -1,0 +1,829 @@
+<title>Assinaturas no ESP32-C6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+:root{
+  --ground:#F1F4F2; --panel:#FFFFFF; --ink:#15201C; --ink-2:#4A5751; --ink-3:#7A8680;
+  --rule:#CBD4CF; --rule-soft:#E1E7E3; --accent:#0B6B4E; --accent-soft:#DCEDE5;
+  --f-classico:#6F7B86; --f-reticulado:#2F5FA0; --f-hash:#B0661C; --f-hash-estado:#7A6A12; --f-multivariada:#7A4DA0;
+  --warn:#9A3B1F; --warn-soft:#F6E3DB; --row-hover:#EAF1ED;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#0E1412; --panel:#151D1A; --ink:#E2E9E5; --ink-2:#AEBAB4; --ink-3:#7F8C86;
+    --rule:#2C3833; --rule-soft:#212B27; --accent:#4CC497; --accent-soft:#16342A;
+    --f-classico:#9AA5AF; --f-reticulado:#6C9BDB; --f-hash:#E0954E; --f-hash-estado:#CDBB5C; --f-multivariada:#B08BD6;
+    --warn:#F08E6B; --warn-soft:#3A221A; --row-hover:#1B2622;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0E1412; --panel:#151D1A; --ink:#E2E9E5; --ink-2:#AEBAB4; --ink-3:#7F8C86;
+  --rule:#2C3833; --rule-soft:#212B27; --accent:#4CC497; --accent-soft:#16342A;
+  --f-classico:#9AA5AF; --f-reticulado:#6C9BDB; --f-hash:#E0954E; --f-hash-estado:#CDBB5C; --f-multivariada:#B08BD6;
+  --warn:#F08E6B; --warn-soft:#3A221A; --row-hover:#1B2622;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;padding-inline:clamp(16px,4vw,48px);padding-block:32px 64px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:.005em}
+h1{font-size:clamp(2rem,4.6vw,3.1rem);font-weight:700;line-height:1.02}
+h2{font-size:1.65rem;font-weight:600}
+h3{font-size:1.2rem;font-weight:600}
+p{margin:0;max-width:68ch}
+.label{font-family:var(--display);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.86em}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Cabeçalho tipo datasheet */
+header.sheet{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px 40px;border-top:4px solid var(--ink);padding-top:18px}
+.sheet .kicker{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin-bottom:10px}
+.sheet .kicker .part{font-family:var(--mono);font-size:.8rem;color:var(--accent);font-weight:600}
+.sheet .lede{color:var(--ink-2);margin-top:14px;font-size:1.05rem}
+.conds{border:1px solid var(--rule);background:var(--panel)}
+.conds .label{display:block;padding:8px 12px;border-bottom:1px solid var(--rule);background:var(--ink);color:var(--ground)}
+.conds dl{margin:0;display:grid;grid-template-columns:auto 1fr}
+.conds dt,.conds dd{margin:0;padding:6px 12px;border-bottom:1px solid var(--rule-soft)}
+.conds dt{color:var(--ink-3);font-size:.88rem;white-space:nowrap}
+.conds dd{font-size:.9rem}
+.conds dl > :nth-last-child(-n+2){border-bottom:0}
+@media (max-width:820px){header.sheet{grid-template-columns:1fr}}
+
+.highlights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-block:1px solid var(--rule)}
+.highlights > div{padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-left:1px solid var(--rule-soft)}
+.highlights > div:first-child{border-left:0;padding-left:0}
+.highlights .v{font-family:var(--display);font-size:1.7rem;font-weight:600;line-height:1.1}
+.highlights p{font-size:.9rem;color:var(--ink-2)}
+@media (max-width:900px){.highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.highlights > div:nth-child(3){border-left:0;padding-left:0}}
+@media (max-width:480px){.highlights{grid-template-columns:1fr}.highlights > div{border-left:0;padding-left:0;border-top:1px solid var(--rule-soft)}.highlights > div:first-child{border-top:0}}
+
+/* Controles */
+section{display:flex;flex-direction:column;gap:16px}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:12px 24px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.sec-head p{color:var(--ink-2);font-size:.95rem;margin-top:4px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--ink);background:var(--panel)}
+.seg button{font:600 .92rem var(--display);letter-spacing:.03em;border:0;background:transparent;color:var(--ink);padding:7px 14px;cursor:pointer}
+.seg button + button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 .85rem var(--body);display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);padding:3px 10px 3px 8px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="false"]{opacity:.45}
+.sw{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none}
+.small-seg button{font-size:.8rem;padding:4px 10px}
+
+/* Gráfico */
+.chart-box{background:var(--panel);border:1px solid var(--rule);padding:14px 14px 8px}
+.chart-box svg{display:block;width:100%;height:auto}
+.chart-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink-2);padding:6px 4px 4px}
+.chart-legend span{display:inline-flex;align-items:center;gap:6px}
+
+/* Tabelas */
+.tbl-wrap{overflow-x:auto;background:var(--panel);border:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule-soft)}
+th{font:600 .76rem var(--display);text-transform:uppercase;letter-spacing:.07em;color:var(--ink-2);background:var(--panel);border-bottom:1px solid var(--ink);vertical-align:bottom;position:sticky;top:0}
+th.l,td.l{text-align:left}
+th button{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
+th button:focus-visible{outline:2px solid var(--accent)}
+th[aria-sort="ascending"] button::after{content:"▲";font-size:.6rem;color:var(--accent)}
+th[aria-sort="descending"] button::after{content:"▼";font-size:.6rem;color:var(--accent)}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.82rem}
+td.l{font-family:var(--body);font-size:.9rem}
+tbody tr:hover{background:var(--row-hover)}
+.algo{display:flex;align-items:center;gap:8px;font-weight:600}
+.lib{color:var(--ink-3);font-weight:400;font-size:.84rem}
+.lvl{display:inline-block;font:600 .75rem var(--display);letter-spacing:.04em;padding:1px 7px;border:1px solid currentColor;border-radius:3px;color:var(--accent)}
+.lvl.q{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.muted{color:var(--ink-3)}
+.worst{color:var(--warn)}
+td.bar-cell{min-width:90px}
+.ebar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.ebar .trk{display:block;width:60px;flex:none}.ebar i{display:block;height:6px;background:var(--accent);opacity:.6;border-radius:1px}
+tr.tail td{background:var(--accent-soft)}
+tr.tail td.l{font-style:italic}
+sup.fn{font-size:.65em;color:var(--accent);font-family:var(--mono)}
+
+/* Glossário */
+.gloss-fam{display:flex;flex-direction:column;gap:12px}
+.gloss-fam > h3{display:flex;align-items:center;gap:10px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
+.gloss-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:860px){.gloss-grid{grid-template-columns:1fr}}
+.term{background:var(--panel);border:1px solid var(--rule);display:flex;flex-direction:column}
+.term-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px 14px;flex-wrap:wrap;padding:12px 14px 10px;border-bottom:1px solid var(--rule-soft)}
+.term-head h4{margin:0;font:600 1.25rem var(--display)}
+.term-head .aka{color:var(--ink-3);font-size:.85rem}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{font:600 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:3px;border:1px solid var(--rule);color:var(--ink-2)}
+.pill.pq{color:var(--accent);border-color:currentColor}
+.pill.nopq{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.pill.std{background:var(--accent-soft);color:var(--ink);border-color:transparent}
+.pill.cand{border-style:dashed}
+.term-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.term-body > p{font-size:.92rem;color:var(--ink-2)}
+.facts{display:grid;grid-template-columns:auto 1fr;margin:0;font-size:.88rem;border-top:1px solid var(--rule-soft)}
+.facts dt,.facts dd{margin:0;padding:5px 0;border-bottom:1px solid var(--rule-soft)}
+.facts dt{color:var(--ink-3);padding-right:14px;white-space:nowrap}
+.facts dd{color:var(--ink)}
+.facts > :nth-last-child(-n+2){border-bottom:0}
+.use{display:flex;flex-direction:column;gap:10px;background:var(--ground);border-left:3px solid var(--accent);padding:10px 12px}
+.use .label{color:var(--accent)}
+.use ul{margin:4px 0 0;padding-left:1.1em;display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--ink)}
+.use li::marker{color:var(--ink-3)}
+.use-avoid{border-top:1px solid var(--rule-soft);padding-top:8px}
+.use-avoid .label{color:var(--warn)}
+.use-avoid p{font-size:.9rem;color:var(--ink-2);margin-top:2px}
+.use-iot{border-top:1px solid var(--rule-soft);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.use-iot p{font-size:.9rem;color:var(--ink);margin:0}
+.verdicts{display:flex;flex-wrap:wrap;gap:6px}
+.vd{font:600 .74rem var(--display);letter-spacing:.04em;padding:2px 8px;border-radius:3px;display:inline-flex;gap:6px;align-items:center;border:1px solid transparent}
+.vd::before{font-family:var(--mono);font-size:.8rem}
+.vd.ok{background:var(--accent-soft);color:var(--ink)} .vd.ok::before{content:"✓";color:var(--accent)}
+.vd.meh{border-color:var(--rule);color:var(--ink-2)} .vd.meh::before{content:"~";color:var(--ink-3)}
+.vd.no{background:var(--warn-soft);color:var(--ink)} .vd.no::before{content:"✕";color:var(--warn)}
+.iot{display:flex;flex-direction:column;gap:18px}
+.iot > h3{padding-bottom:6px;border-bottom:1px solid var(--rule)}
+.iot-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:980px){.iot-grid{grid-template-columns:1fr}}
+.iot h4{margin:0 0 6px;font:600 .95rem var(--display);letter-spacing:.03em}
+.iot .cap{font-size:.85rem;color:var(--ink-3);margin-top:6px;max-width:none}
+td.wrap,th.wrap{white-space:normal;min-width:150px}
+td.good{color:var(--accent);font-weight:600}
+.vars{display:flex;flex-wrap:wrap;gap:4px 10px}
+.vars span{white-space:nowrap}
+
+/* Detalhe por algoritmo */
+.fam-block{display:flex;flex-direction:column;gap:10px}
+.fam-block > h3{display:flex;align-items:center;gap:10px}
+.fam-block > p{color:var(--ink-2);font-size:.93rem}
+details.algo-d{background:var(--panel);border:1px solid var(--rule)}
+details.algo-d[open]{border-color:var(--ink-3)}
+details.algo-d summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(180px,1.2fr) repeat(4,minmax(0,1fr)) 20px;gap:6px 16px;align-items:center;padding:10px 14px}
+details.algo-d summary::-webkit-details-marker{display:none}
+details.algo-d summary::after{content:"+";font:600 1.2rem var(--mono);color:var(--ink-3);text-align:right}
+details.algo-d[open] summary::after{content:"−"}
+details.algo-d summary .kv{display:flex;flex-direction:column;gap:0}
+details.algo-d summary .kv b{font-family:var(--mono);font-weight:600;font-size:.86rem;font-variant-numeric:tabular-nums}
+.d-body{border-top:1px solid var(--rule);padding:14px;display:flex;flex-direction:column;gap:18px}
+.d-meta{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:.88rem;color:var(--ink-2)}
+.d-meta b{color:var(--ink);font-weight:600}
+.d-body h4{margin:0 0 6px;font:600 .95rem var(--display);letter-spacing:.03em}
+.d-body .tbl-wrap{border-color:var(--rule-soft)}
+@media (max-width:760px){details.algo-d summary{grid-template-columns:1fr 1fr 20px}details.algo-d summary .hide-sm{display:none}}
+
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 36px}
+.notes > div{display:flex;gap:10px;font-size:.9rem;color:var(--ink-2)}
+.notes > div > span{font-family:var(--mono);color:var(--accent);font-size:.8rem;padding-top:2px;flex:none}
+.notes b{color:var(--ink)}
+@media (max-width:760px){.notes{grid-template-columns:1fr}}
+footer{color:var(--ink-3);font-size:.85rem;border-top:1px solid var(--rule);padding-top:12px}
+@media (prefers-reduced-motion:no-preference){.chart-box .rng{transition:opacity .15s}}
+</style>
+
+<div class="wrap">
+  <header class="sheet">
+    <div>
+      <div class="kicker"><span class="label">Relatório de bancada · TCC</span><span class="part">ESP32-C6 · 20 esquemas</span></div>
+      <h1>Assinaturas digitais no ESP32-C6</h1>
+      <p class="lede">Tempo, tamanho, energia e nível de segurança de todos os esquemas medidos na bancada — 5 clássicos e 15 pós-quânticos — na geração de chaves, na assinatura e na verificação, com cada tamanho de mensagem testado.</p>
+    </div>
+    <div class="conds" role="group" aria-label="Condições de teste">
+      <span class="label">Condições de teste</span>
+      <dl>
+        <dt>Dispositivo</dt><dd>ESP32-C6 · RISC-V 32 bits, 160 MHz · sem acelerador PQC</dd>
+        <dt>Firmware</dt><dd>ESP-IDF 5.5.1 · <span class="num">-Og</span> · liboqs, wolfSSL, mbedTLS, micro-ecc</dd>
+        <dt>Mensagens</dt><dd><span class="num">32 … 8192 B</span> (9 tamanhos, dobrando)</dd>
+        <dt>Energia</dt><dd>INA226 em série no trilho de 3,3 V · E = P × t (Lima 2025)</dd>
+        <dt>Alimentação</dt><dd><span class="num">3,40–3,46 V</span> · deriva ≤ 0,2 % por run</dd>
+        <dt>Capturas</dt><dd id="conds-runs"></dd>
+      </dl>
+    </div>
+  </header>
+
+  <div class="highlights" id="highlights"></div>
+
+  <section id="cmp">
+    <div class="sec-head">
+      <div>
+        <h2>Comparativo por operação</h2>
+        <p id="op-desc"></p>
+      </div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Operação">
+          <button type="button" id="op-Sign" data-op="Sign" aria-pressed="true">Assinatura</button>
+          <button type="button" id="op-KeyGen" data-op="KeyGen" aria-pressed="false">Geração de chaves</button>
+          <button type="button" id="op-Verify" data-op="Verify" aria-pressed="false">Verificação</button>
+        </div>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="label">Famílias</span>
+      <div class="chips" id="fam-chips"></div>
+      <span class="label">Energia</span>
+      <div class="seg small-seg" role="group" aria-label="Unidade de energia">
+        <button type="button" id="u-mWh" data-u="mWh" aria-pressed="true">mWh</button>
+        <button type="button" id="u-mJ" data-u="mJ" aria-pressed="false">mJ</button>
+      </div>
+      <div class="seg small-seg" role="group" aria-label="Tipo de energia">
+        <button type="button" id="e-tot" data-e="tot" aria-pressed="true">Total</button>
+        <button type="button" id="e-liq" data-e="liq" aria-pressed="false">Líquida</button>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-legend">
+        <span><svg width="54" height="12" aria-hidden="true"><line x1="3" y1="6" x2="51" y2="6" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".32"/><circle cx="20" cy="6" r="4.5" fill="currentColor"/><line x1="40" y1="0" x2="40" y2="12" stroke="currentColor" stroke-width="2"/></svg>barra: melhor → pior caso · ● média · │ p99</span>
+        <span class="muted">Escala logarítmica. Ordenado pela média.</span>
+      </div>
+      <svg id="chart" role="img" aria-label="Faixa de tempo por algoritmo"></svg>
+    </div>
+
+    <div class="tbl-wrap"><table id="cmp-table"><thead></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="detail">
+    <div class="sec-head">
+      <div>
+        <h2>Detalhe por algoritmo</h2>
+        <p>Cada variante com todas as medições: geração de chaves e, para assinatura e verificação, uma linha por tamanho de mensagem. A linha destacada é o bloco de cauda (1000 assinaturas a 256 B) usado para estimar p95/p99 nos esquemas com amostragem por rejeição.</p>
+      </div>
+      <div class="seg small-seg" role="group" aria-label="Abrir ou fechar todos">
+        <button type="button" id="open-all" aria-pressed="false">Abrir todos</button>
+        <button type="button" id="close-all" aria-pressed="false">Fechar todos</button>
+      </div>
+    </div>
+    <div id="families" style="display:flex;flex-direction:column;gap:30px"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Como ler os números</h2></div>
+    <div class="notes">
+      <div><span>¹</span><p><b>Média</b> é a média das médias por tamanho de mensagem (peso igual para os 9 tamanhos, sem o bloco de cauda) — o mesmo critério do <span class="num">gerar_relatorio.py</span>. <b>Melhor</b>, <b>pior</b> e <b>p99</b> usam todas as medições, cauda incluída; <b>N</b> é o total de medições.</p></div>
+      <div><span>²</span><p><b>Energia por operação</b> = potência média do algoritmo durante a sua fase de medição × tempo médio. <b>Total</b> usa a potência bruta (comparável a Lima 2025); <b>líquida</b> desconta o consumo em repouso da mesma captura (82–90 mW). 1 mWh = 3600 mJ.</p></div>
+      <div><span>³</span><p><b>Nível</b> é a categoria de segurança NIST (1 ≈ AES-128, 3 ≈ AES-192, 5 ≈ AES-256). Os clássicos não têm categoria pós-quântica: são quebrados por Shor. LMS e XMSS com SHA-256/256 aparecem como ≈5 por analogia — a SP 800-208 não atribui categoria — e são <b>com estado</b>: esta árvore H10 assina no máximo 1024 mensagens.</p></div>
+      <div><span>⁴</span><p><b>Tamanhos</b> vêm do <span class="num">liboqs</span> em tempo de execução (Falcon: tamanho máximo; a assinatura real é variável). Clássicos, LMS e XMSS usam tamanhos nominais do padrão: o log do firmware registra o buffer PEM, não a chave. ECDSA em DER ocupa até 72 B.</p></div>
+      <div><span>⁵</span><p><b>Heap e stack não se comparam entre capturas</b>: o firmware da tese usa stack de 200 KB, o exploratório 320 KB e o do UOV 48 KB, e a stack sai do mesmo pool do heap. Tempos são comparáveis.</p></div>
+      <div><span>⁶</span><p><b>N estratificado</b>: o número de medições acompanha custo e variância — de N = 5 (KeyGen de LMS/XMSS, até 346 s por chave) a N = 1900 (Sign com cauda). O baseline clássico é N = 10 uniforme. SPHINCS+-SHA2-128f foi medido duas vezes; a reprodução do exploratório <span id="repro"></span>.</p></div>
+    </div>
+  </section>
+
+  <section id="glossario">
+    <div class="sec-head">
+      <div>
+        <h2>Glossário dos algoritmos</h2>
+        <p>O que é cada esquema medido: a família e o problema matemático em que se apoia, onde ele tende a ser usado e por quê, a situação da padronização, se resiste a um computador quântico e em que nível NIST. Um verbete por algoritmo; as variantes medidas aparecem no fim de cada um.</p>
+      </div>
+    </div>
+    <div class="notes" style="grid-template-columns:1fr">
+      <div><span>NIST</span><p><b>Categorias de segurança</b>: 1 — tão difícil quanto buscar uma chave AES-128; 2 — colisão em SHA-256; 3 — chave AES-192; 4 — colisão em SHA-384; 5 — chave AES-256. Valem contra atacantes clássicos e quânticos. Esquemas clássicos são descritos em bits de segurança clássica, porque o algoritmo de Shor os quebra em tempo polinomial num computador quântico suficientemente grande.</p></div>
+    </div>
+    <div class="iot" id="iot">
+      <h3>Assinaturas em IoT</h3>
+      <p>Num dispositivo IoT, a pergunta útil não é só qual algoritmo, mas <b>quem assina, quem verifica e com que frequência</b>. Quando o dispositivo só verifica, quase todo esquema serve; quando ele assina, contam tempo, energia, RAM e resistência a canais laterais. Na maioria dos pós-quânticos, esses dois custos se afastam muito — e isso empurra cada esquema para um papel diferente.</p>
+      <div class="iot-grid">
+        <div>
+          <h4>Os papéis da assinatura</h4>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th class="l" scope="col">Cenário</th><th class="l" scope="col">Assina</th><th class="l" scope="col">Verifica</th><th class="l wrap" scope="col">O que pesa</th></tr></thead>
+            <tbody>
+              <tr><td class="l"><b>Secure boot</b></td><td class="l">Fabricante (HSM)</td><td class="l">Dispositivo, a cada boot</td><td class="l wrap">Verify rápido; chave pública pequena para eFuse</td></tr>
+              <tr><td class="l"><b>Atualização OTA</b></td><td class="l">Fabricante</td><td class="l">Dispositivo</td><td class="l wrap">Verify; validade por 10–20 anos</td></tr>
+              <tr><td class="l"><b>Comandos da nuvem</b></td><td class="l">Servidor</td><td class="l">Dispositivo</td><td class="l wrap">Energia do Verify, frequente</td></tr>
+              <tr><td class="l"><b>Identidade / mTLS</b></td><td class="l">Dispositivo</td><td class="l">Servidor</td><td class="l wrap">Sign no dispositivo; bytes no handshake</td></tr>
+              <tr><td class="l"><b>Telemetria assinada</b></td><td class="l">Dispositivo</td><td class="l">Servidor</td><td class="l wrap">Energia do Sign; bytes no rádio</td></tr>
+              <tr><td class="l"><b>Provisionamento</b></td><td class="l">Dispositivo ou fábrica</td><td class="l">—</td><td class="l wrap">KeyGen tolerável, ou feito na fábrica</td></tr>
+            </tbody>
+          </table></div>
+          <p class="cap">Nos três primeiros o dispositivo só verifica; nos dois seguintes ele assina.</p>
+        </div>
+        <div>
+          <h4>Transição provável</h4>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th class="l" scope="col">Função</th><th class="l" scope="col">Hoje</th><th class="l wrap" scope="col">Pós-quântico provável</th></tr></thead>
+            <tbody>
+              <tr><td class="l"><b>Secure boot / OTA</b></td><td class="l">ECDSA P-256, RSA-3072</td><td class="l wrap"><b>LMS</b> ou SLH-DSA, verificados no dispositivo</td></tr>
+              <tr><td class="l"><b>Identidade / mTLS</b></td><td class="l">ECDSA P-256</td><td class="l wrap"><b>ECDSA + ML-DSA-44</b> em modo híbrido</td></tr>
+              <tr><td class="l"><b>Comandos da nuvem</b></td><td class="l">ECDSA</td><td class="l wrap"><b>Falcon-512</b> ou ML-DSA-44</td></tr>
+              <tr><td class="l"><b>Telemetria em rádio restrito</b></td><td class="l">Ed25519, HMAC</td><td class="l wrap"><b>Ed25519</b> por enquanto; MAYO ou UOV quando padronizados</td></tr>
+              <tr><td class="l"><b>Geração de chaves</b></td><td class="l">No dispositivo</td><td class="l wrap"><b>Na fábrica</b>, sobretudo Falcon e LMS</td></tr>
+            </tbody>
+          </table></div>
+          <p class="cap">Leitura desta bancada, não recomendação normativa.</p>
+        </div>
+      </div>
+      <div>
+        <h4>Quantas operações cabem em 1 Wh</h4>
+        <div class="tbl-wrap"><table id="iot-wh"><thead></thead><tbody></tbody></table></div>
+        <p class="cap">1 Wh ÷ energia total por operação (inclui os ~87 mW do C6 acordado, realista para um dispositivo que acorda para operar). Referência: uma bateria de 2000 mAh a 3,7 V guarda ≈ 7,4 Wh. RAM de pico = maior heap + stack de uma operação; não comparável entre capturas (nota ⁵). Ordenado por verificações por Wh.</p>
+      </div>
+    </div>
+
+    <div id="gloss" style="display:flex;flex-direction:column;gap:28px"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+const DATA = {"algos":[{"id":"MBEDTLS_ECDSA_P256_SHA256","name":"ECDSA P-256","fam":"classico","lib":"mbedTLS","lvl":null,"lvl_approx":false,"sec":"128 bits clássicos · quebrado por Shor","std":"FIPS 186-5","sig":72,"pk":65,"sk":32,"sizes_nominal":true,"run":"20260623_124610","run_label":"Baseline clássico (N=10 uniforme)","p_med":119.53295580110498,"p_liq":37.459544036399095,"idle":82.07341176470588,"ops":{"KeyGen":{"n":10,"mean":23167.7,"med":23097.5,"min":22944,"max":23779,"p95":23536.0,"p99":23730.4,"sd":233.42191175827708,"heap":16204.0,"stack":7328.0,"heap_max":16204,"stack_max":7328,"e_tot":0.0007692510166981277,"e_liq":0.00024106985510335648,"sizes":[]},"Sign":{"n":90,"mean":27117.0,"med":27093.5,"min":26396,"max":28215,"p95":27761.0,"p99":27970.25,"sd":332.9593220084993,"heap":15500.0,"stack":5626.488888888889,"heap_max":15500,"stack_max":5696,"e_tot":0.0009003819895718232,"e_liq":0.00028216401545417614,"sizes":[{"n":10,"mean":26603.5,"med":26583.0,"min":26396,"max":26808,"p95":26770.2,"p99":26800.44,"sd":124.72302647600135,"size":32,"e_tot":0.0008833319415707489,"heap":15500.0,"stack":5616.0},{"n":10,"mean":27202.4,"med":27176.0,"min":27046,"max":27458,"p95":27423.8,"p99":27451.16,"sd":132.2852137533813,"size":64,"e_tot":0.0009032175769122161,"heap":15500.0,"stack":5616.0},{"n":10,"mean":26953.8,"med":26899.5,"min":26787,"max":27171,"p95":27135.0,"p99":27163.8,"sd":124.47828904851016,"size":128,"e_tot":0.0008949631622421732,"heap":15500.0,"stack":5641.6},{"n":10,"mean":27154.2,"med":27164.5,"min":26902,"max":27399,"p95":27361.2,"p99":27391.44,"sd":145.77669376290726,"size":256,"e_tot":0.0009016171634484346,"heap":15500.0,"stack":5624.0},{"n":10,"mean":26873.2,"med":26896.5,"min":26694,"max":27050,"p95":27005.9,"p99":27041.18,"sd":109.08691743538982,"size":512,"e_tot":0.0008922869521761818,"heap":15500.0,"stack":5656.0},{"n":10,"mean":27066.3,"med":27038.5,"min":26895,"max":27387,"p95":27324.45,"p99":27374.49,"sd":154.0736115555736,"size":1024,"e_tot":0.0008986985671109576,"heap":15500.0,"stack":5635.2},{"n":10,"mean":27268.2,"med":27275.0,"min":27157,"max":27409,"p95":27399.1,"p99":27407.02,"sd":84.93893231152734,"size":2048,"e_tot":0.0009054023737154696,"heap":15500.0,"stack":5616.0},{"n":10,"mean":27145.2,"med":27176.5,"min":26862,"max":27390,"p95":27331.95,"p99":27378.39,"sd":152.3430339726763,"size":4096,"e_tot":0.0009013183310589319,"heap":15500.0,"stack":5617.6},{"n":10,"mean":27786.2,"med":27759.0,"min":27518,"max":28215,"p95":28091.25,"p99":28190.25,"sd":188.28748704515064,"size":8192,"e_tot":0.0009226018379112953,"heap":15500.0,"stack":5616.0}]},"Verify":{"n":90,"mean":40009.08888888889,"med":40020.0,"min":39651,"max":40496,"p95":40278.55,"p99":40328.68,"sd":174.72660149048423,"heap":15500.0,"stack":5552.0,"heap_max":15500,"stack_max":5552,"e_tot":0.001328445737166121,"e_liq":0.0004163117297470941,"sizes":[{"n":10,"mean":39696.8,"med":39678.5,"min":39651,"max":39913,"p95":39815.35,"p99":39893.47,"sd":77.44073002410725,"size":32,"e_tot":0.0013180766221792513,"heap":15500.0,"stack":5552.0},{"n":10,"mean":39808.7,"med":39801.5,"min":39774,"max":39880,"p95":39858.4,"p99":39875.68,"sd":31.735189021372193,"size":64,"e_tot":0.0013217921048887353,"heap":15500.0,"stack":5552.0},{"n":10,"mean":39943.4,"med":39942.0,"min":39913,"max":40008,"p95":39988.2,"p99":40004.04,"sd":29.364377511990046,"size":128,"e_tot":0.001326264629651627,"heap":15500.0,"stack":5552.0},{"n":10,"mean":40000.0,"med":39995.0,"min":39960,"max":40075,"p95":40051.6,"p99":40070.32,"sd":32.15241480476665,"size":256,"e_tot":0.001328143953345611,"heap":15500.0,"stack":5552.0},{"n":10,"mean":40066.9,"med":40064.0,"min":40030,"max":40153,"p95":40122.85,"p99":40146.97,"sd":36.13385608477949,"size":512,"e_tot":0.0013303652741075815,"heap":15500.0,"stack":5552.0},{"n":10,"mean":40131.4,"med":40124.0,"min":40096,"max":40225,"p95":40192.15,"p99":40218.43,"sd":36.908896849766,"size":1024,"e_tot":0.0013325069062323513,"heap":15500.0,"stack":5552.0},{"n":10,"mean":40112.0,"med":40107.5,"min":40075,"max":40192,"p95":40164.1,"p99":40186.42,"sd":32.46536616149585,"size":2048,"e_tot":0.0013318627564149787,"heap":15500.0,"stack":5552.0},{"n":10,"mean":40026.2,"med":40016.0,"min":39995,"max":40152,"p95":40100.7,"p99":40141.74,"sd":45.99951690567582,"size":4096,"e_tot":0.001329013887635052,"heap":15500.0,"stack":5552.0},{"n":10,"mean":40296.4,"med":40278.5,"min":40256,"max":40496,"p95":40411.4,"p99":40479.08,"sd":71.77309926273058,"size":8192,"e_tot":0.001337985500039902,"heap":15500.0,"stack":5552.0}]}}},{"id":"WOLFSSL_LIB_ECDSA_P256_SHA256","name":"ECDSA P-256","fam":"classico","lib":"wolfSSL","lvl":null,"lvl_approx":false,"sec":"128 bits clássicos · quebrado por Shor","std":"FIPS 186-5","sig":72,"pk":65,"sk":32,"sizes_nominal":true,"run":"20260623_124610","run_label":"Baseline clássico (N=10 uniforme)","p_med":123.58773536895676,"p_liq":41.514323604250876,"idle":82.07341176470588,"ops":{"KeyGen":{"n":10,"mean":14728.7,"med":14654.0,"min":14590,"max":15509,"p95":15134.599999999999,"p99":15434.12,"sd":275.3749161496821,"heap":1328.0,"stack":5552.0,"heap_max":1328,"stack_max":5552,"e_tot":0.0005056351883135425,"e_liq":0.00016984778279720273,"sizes":[]},"Sign":{"n":90,"mean":22306.31111111111,"med":22133.5,"min":21934,"max":23650,"p95":23216.55,"p99":23294.0,"sd":393.4730875951657,"heap":1900.0,"stack":5552.0,"heap_max":1900,"stack_max":5552,"e_tot":0.0007657740207382276,"e_liq":0.00025723094941215653,"sizes":[{"n":10,"mean":22008.6,"med":21995.5,"min":21952,"max":22117,"p95":22090.45,"p99":22111.69,"sd":53.46275962449626,"size":32,"e_tot":0.0007555536201781171,"heap":1900.0,"stack":5552.0},{"n":10,"mean":22043.7,"med":22012.0,"min":21934,"max":22225,"p95":22176.85,"p99":22215.37,"sd":83.76030616520507,"size":64,"e_tot":0.0007567586005979644,"heap":1900.0,"stack":5552.0},{"n":10,"mean":22073.0,"med":22049.5,"min":22014,"max":22230,"p95":22187.7,"p99":22221.54,"sd":63.90270382038271,"size":128,"e_tot":0.0007577644674441618,"heap":1900.0,"stack":5552.0},{"n":10,"mean":22063.1,"med":22047.0,"min":22011,"max":22265,"p95":22174.1,"p99":22246.82,"sd":73.1899355558308,"size":256,"e_tot":0.0007574246011718971,"heap":1900.0,"stack":5552.0},{"n":10,"mean":22112.4,"med":22095.5,"min":22044,"max":22319,"p95":22240.7,"p99":22303.34,"sd":78.30311473867293,"size":512,"e_tot":0.0007591170665479221,"heap":1900.0,"stack":5552.0},{"n":10,"mean":22214.0,"med":22195.5,"min":22131,"max":22404,"p95":22327.5,"p99":22388.7,"sd":74.22488351848949,"size":1024,"e_tot":0.000762604987079446,"heap":1900.0,"stack":5552.0},{"n":10,"mean":22393.8,"med":22373.0,"min":22350,"max":22597,"p95":22510.6,"p99":22579.72,"sd":73.86143182413343,"size":2048,"e_tot":0.0007687775078625954,"heap":1900.0,"stack":5552.0},{"n":10,"mean":22588.3,"med":22560.0,"min":22486,"max":22931,"p95":22783.4,"p99":22901.48,"sd":125.39098851193414,"size":4096,"e_tot":0.0007754546785651682,"heap":1900.0,"stack":5552.0},{"n":10,"mean":23259.9,"med":23216.5,"min":23193,"max":23650,"p95":23470.0,"p99":23614.0,"sd":138.15647328703463,"size":8192,"e_tot":0.000798510657196777,"heap":1900.0,"stack":5552.0}]},"Verify":{"n":90,"mean":52486.64444444444,"med":52304.5,"min":52084,"max":53605,"p95":53545.0,"p99":53556.05,"sd":428.31282044762594,"heap":9980.0,"stack":5616.0,"heap_max":9980,"stack_max":5616,"e_tot":0.0018018626455568122,"e_liq":0.0006052632062133119,"sizes":[{"n":10,"mean":52216.8,"med":52199.0,"min":52141,"max":52570,"p95":52412.5,"p99":52538.5,"sd":127.77480189771377,"size":32,"e_tot":0.0017925989056149282,"heap":9980.0,"stack":5616.0},{"n":10,"mean":52166.9,"med":52148.0,"min":52084,"max":52525,"p95":52377.4,"p99":52495.48,"sd":131.83782124683003,"size":64,"e_tot":0.0017908858422830084,"heap":9980.0,"stack":5616.0},{"n":10,"mean":52239.0,"med":52230.0,"min":52161,"max":52590,"p95":52428.9,"p99":52557.78,"sd":127.92966817747946,"size":128,"e_tot":0.0017933610299830367,"heap":9980.0,"stack":5616.0},{"n":10,"mean":52260.7,"med":52254.0,"min":52193,"max":52526,"p95":52409.9,"p99":52502.78,"sd":99.09484794321493,"size":256,"e_tot":0.0017941059893878996,"heap":9980.0,"stack":5616.0},{"n":10,"mean":52227.0,"med":52195.0,"min":52175,"max":52520,"p95":52395.8,"p99":52495.16,"sd":104.81412118603103,"size":512,"e_tot":0.0017929490708651402,"heap":9980.0,"stack":5616.0},{"n":10,"mean":52400.4,"med":52388.0,"min":52341,"max":52661,"p95":52544.0,"p99":52637.6,"sd":95.27760608990039,"size":1024,"e_tot":0.001798901880118745,"heap":9980.0,"stack":5616.0},{"n":10,"mean":52549.0,"med":52525.5,"min":52497,"max":52829,"p95":52707.5,"p99":52804.7,"sd":100.40584312346236,"size":2048,"e_tot":0.0018040033071953635,"heap":9980.0,"stack":5616.0},{"n":10,"mean":52792.8,"med":52804.0,"min":52717,"max":53018,"p95":52925.3,"p99":52999.46,"sd":90.61003133085087,"size":4096,"e_tot":0.0018123729432739611,"heap":9980.0,"stack":5616.0},{"n":10,"mean":53527.2,"med":53545.0,"min":53481,"max":53605,"p95":53580.25,"p99":53600.05,"sd":42.6609371152997,"size":8192,"e_tot":0.0018375848412892281,"heap":9980.0,"stack":5616.0}]}}},{"id":"MICROECC_LIB_ECDSA_P256_SHA256","name":"ECDSA P-256","fam":"classico","lib":"micro-ecc","lvl":null,"lvl_approx":false,"sec":"128 bits clássicos · quebrado por Shor","std":"FIPS 186-5","sig":64,"pk":64,"sk":32,"sizes_nominal":true,"run":"20260623_124610","run_label":"Baseline clássico (N=10 uniforme)","p_med":131.42969376979937,"p_liq":49.35628200509349,"idle":82.07341176470588,"ops":{"KeyGen":{"n":10,"mean":131440.8,"med":131433.5,"min":131336,"max":131722,"p95":131618.05,"p99":131701.21,"sd":112.5885330652184,"heap":128.0,"stack":5488.0,"heap_max":128,"stack_max":5488,"e_tot":0.004798673359127067,"e_liq":0.00180206366438197,"sizes":[]},"Sign":{"n":90,"mean":139147.2111111111,"med":139107.5,"min":138866,"max":139777,"p95":139514.15,"p99":139604.34,"sd":177.23129650100097,"heap":48.0,"stack":5488.044444444445,"heap_max":48,"stack_max":5492,"e_tot":0.005080020929237488,"e_liq":0.0019077191643950772,"sizes":[{"n":10,"mean":139046.1,"med":139036.0,"min":138918,"max":139268,"p95":139191.95,"p99":139252.79,"sd":94.55915256247452,"size":32,"e_tot":0.005076329539690251,"heap":48.0,"stack":5488.0},{"n":10,"mean":138995.4,"med":138981.0,"min":138866,"max":139159,"p95":139129.75,"p99":139153.15,"sd":91.34817397676261,"size":64,"e_tot":0.005074478571502992,"heap":48.0,"stack":5488.0},{"n":10,"mean":139079.2,"med":139079.5,"min":138961,"max":139196,"p95":139181.6,"p99":139193.12,"sd":73.1069232167667,"size":128,"e_tot":0.005077537962707967,"heap":48.0,"stack":5488.0},{"n":10,"mean":139035.9,"med":139055.0,"min":138911,"max":139114,"p95":139112.65,"p99":139113.73,"sd":77.20456232920723,"size":256,"e_tot":0.005075957155557902,"heap":48.0,"stack":5488.0},{"n":10,"mean":139093.0,"med":139114.5,"min":138934,"max":139162,"p95":139156.15,"p99":139160.83,"sd":70.2028805993347,"size":512,"e_tot":0.005078041776534085,"heap":48.0,"stack":5488.0},{"n":10,"mean":139102.1,"med":139111.0,"min":138994,"max":139177,"p95":139163.05,"p99":139174.21,"sd":51.4855966913725,"size":1024,"e_tot":0.005078374001593336,"heap":48.0,"stack":5488.0},{"n":10,"mean":139151.8,"med":139165.5,"min":138982,"max":139302,"p95":139270.95,"p99":139295.79,"sd":99.94087140793688,"size":2048,"e_tot":0.005080188461532324,"heap":48.0,"stack":5488.4},{"n":10,"mean":139283.9,"med":139293.0,"min":139160,"max":139391,"p95":139371.2,"p99":139387.04,"sd":66.03778379752677,"size":4096,"e_tot":0.00508501120112871,"heap":48.0,"stack":5488.0},{"n":10,"mean":139537.5,"med":139513.5,"min":139446,"max":139777,"p95":139689.7,"p99":139759.54,"sd":93.09403847723011,"size":8192,"e_tot":0.005094269692889827,"heap":48.0,"stack":5488.0}]},"Verify":{"n":90,"mean":149730.77777777778,"med":149589.0,"min":147717,"max":151731,"p95":151730.1,"p99":151731.0,"sd":1435.4613381882525,"heap":48.0,"stack":5488.0,"heap_max":48,"stack_max":5488,"e_tot":0.005466408408679782,"e_liq":0.002052820692456107,"sizes":[{"n":10,"mean":147865.5,"med":147860.0,"min":147860,"max":147915,"p95":147890.25,"p99":147910.05,"sd":17.392527130926087,"size":32,"e_tot":0.005398310384477297,"heap":48.0,"stack":5488.0},{"n":10,"mean":147717.0,"med":147717.0,"min":147717,"max":147717,"p95":147717.0,"p99":147717.0,"sd":0.0,"size":64,"e_tot":0.005392888909609293,"heap":48.0,"stack":5488.0},{"n":10,"mean":149589.0,"med":149589.0,"min":149589,"max":149589,"p95":149589.0,"p99":149589.0,"sd":0.0,"size":128,"e_tot":0.005461232350369588,"heap":48.0,"stack":5488.0},{"n":10,"mean":151730.0,"med":151730.0,"min":151729,"max":151731,"p95":151731.0,"p99":151731.0,"sd":1.0540925533894598,"size":256,"e_tot":0.005539396509914351,"heap":48.0,"stack":5488.0},{"n":10,"mean":150731.8,"med":150733.0,"min":150719,"max":150734,"p95":150734.0,"p99":150734.0,"sd":4.541169697580374,"size":512,"e_tot":0.005502953976491846,"heap":48.0,"stack":5488.0},{"n":10,"mean":150743.7,"med":150742.0,"min":150742,"max":150754,"p95":150750.85,"p99":150753.37,"sd":3.945461527713414,"size":1024,"e_tot":0.005503388424646252,"heap":48.0,"stack":5488.0},{"n":10,"mean":148379.8,"med":148379.0,"min":148378,"max":148384,"p95":148384.0,"p99":148384.0,"sd":2.3944379994757297,"size":2048,"e_tot":0.005417086576562242,"heap":48.0,"stack":5488.0},{"n":10,"mean":149407.4,"med":149407.0,"min":149407,"max":149411,"p95":149409.2,"p99":149410.64,"sd":1.2649110640673518,"size":4096,"e_tot":0.0054546024524838675,"heap":48.0,"stack":5488.0},{"n":10,"mean":151412.8,"med":151411.0,"min":151402,"max":151431,"p95":151426.05,"p99":151430.01,"sd":7.714344503009385,"size":8192,"e_tot":0.005527816093563299,"heap":48.0,"stack":5488.0}]}}},{"id":"WOLFSSL_LIB_EDDSA_25519","name":"Ed25519","fam":"classico","lib":"wolfSSL","lvl":null,"lvl_approx":false,"sec":"≈128 bits clássicos · quebrado por Shor","std":"RFC 8032","sig":64,"pk":32,"sk":32,"sizes_nominal":true,"run":"20260623_124610","run_label":"Baseline clássico (N=10 uniforme)","p_med":124.2057771260997,"p_liq":42.13236536139382,"idle":82.07341176470588,"ops":{"KeyGen":{"n":10,"mean":18924.3,"med":18916.0,"min":18878,"max":18997,"p95":18977.2,"p99":18993.04,"sd":35.77724292215809,"heap":448.0,"stack":6035.2,"heap_max":448,"stack_max":6208,"e_tot":0.0006529187189076246,"e_liq":0.00022147931161350696,"sizes":[]},"Sign":{"n":90,"mean":20878.477777777778,"med":18369.0,"min":17412,"max":33192,"p95":32936.55,"p99":32965.94,"sd":4919.8066766343245,"heap":144.0,"stack":7536.0,"heap_max":144,"stack_max":7744,"e_tot":0.0007203409882219145,"e_liq":0.0002443499038675209,"sizes":[{"n":10,"mean":17501.0,"med":17419.0,"min":17412,"max":18246,"p95":17875.2,"p99":18171.84,"sd":261.7908410247472,"size":32,"e_tot":0.0006038125848566307,"heap":144.0,"stack":7518.4},{"n":10,"mean":17567.2,"med":17537.0,"min":17532,"max":17844,"p95":17706.3,"p99":17816.46,"sd":97.27486828569855,"size":64,"e_tot":0.0006060965910915608,"heap":144.0,"stack":7571.2},{"n":10,"mean":17684.0,"med":17653.0,"min":17648,"max":17968,"p95":17826.7,"p99":17939.74,"sd":99.80425285972983,"size":128,"e_tot":0.0006101263785272075,"heap":144.0,"stack":7744.0},{"n":10,"mean":17919.0,"med":17884.5,"min":17879,"max":18235,"p95":18077.5,"p99":18203.5,"sd":111.0455362052483,"size":256,"e_tot":0.0006182342556451613,"heap":144.0,"stack":7648.0},{"n":10,"mean":18400.3,"med":18369.0,"min":18364,"max":18687,"p95":18543.9,"p99":18658.38,"sd":100.74836640528387,"size":512,"e_tot":0.0006348398780148257,"heap":144.0,"stack":7513.6},{"n":10,"mean":19316.8,"med":19285.5,"min":19263,"max":19667,"p95":19497.35,"p99":19633.07,"sd":123.60582510545366,"size":1024,"e_tot":0.0006664605987748451,"heap":144.0,"stack":7552.0},{"n":10,"mean":21287.2,"med":21273.0,"min":21236,"max":21563,"p95":21432.5,"p99":21536.9,"sd":98.63490479766503,"size":2048,"e_tot":0.0007344425607885304,"heap":144.0,"stack":7456.0},{"n":10,"mean":25274.0,"med":25272.0,"min":25235,"max":25431,"p95":25360.8,"p99":25416.96,"sd":58.463663928973865,"size":4096,"e_tot":0.0008719935586347346,"heap":144.0,"stack":7552.0},{"n":10,"mean":32956.8,"med":32936.5,"min":32921,"max":33192,"p95":33077.7,"p99":33169.14,"sd":82.98969146158389,"size":8192,"e_tot":0.0011370624876637341,"heap":144.0,"stack":7268.8}]},"Verify":{"n":90,"mean":34794.3,"med":33664.0,"min":32683,"max":41302,"p95":41245.0,"p99":41287.76,"sd":2638.2750682889487,"heap":2368.0,"stack":6911.466666666666,"heap_max":2368,"stack_max":7424,"e_tot":0.0012004591864051809,"e_liq":0.0004072128222483181,"sizes":[{"n":10,"mean":32764.2,"med":32691.0,"min":32683,"max":33285,"p95":33087.45,"p99":33245.49,"sd":189.57191540708533,"size":32,"e_tot":0.0011304174785874879,"heap":2368.0,"stack":6896.0},{"n":10,"mean":33219.6,"med":33176.0,"min":33136,"max":33620,"p95":33488.15,"p99":33593.63,"sd":151.74847610437476,"size":64,"e_tot":0.0011461295093939394,"heap":2368.0,"stack":6896.0},{"n":10,"mean":33094.7,"med":33056.0,"min":33010,"max":33476,"p95":33354.5,"p99":33451.7,"sd":146.17193072999115,"size":128,"e_tot":0.0011418202589597588,"heap":2368.0,"stack":6896.0},{"n":10,"mean":33196.6,"med":33153.0,"min":33109,"max":33603,"p95":33472.95,"p99":33576.99,"sd":155.3019997009411,"size":256,"e_tot":0.0011453359724845227,"heap":2368.0,"stack":6948.8},{"n":10,"mean":33700.8,"med":33664.0,"min":33616,"max":34076,"p95":33956.3,"p99":34052.06,"sd":143.9697499091003,"size":512,"e_tot":0.0011627316816031283,"heap":2368.0,"stack":6929.6},{"n":10,"mean":33835.5,"med":33792.0,"min":33748,"max":34235,"p95":34110.35,"p99":34210.07,"sd":153.6426228478138,"size":1024,"e_tot":0.0011673790477639294,"heap":2368.0,"stack":6896.0},{"n":10,"mean":34847.2,"med":34824.0,"min":34785,"max":35089,"p95":35025.1,"p99":35076.22,"sd":97.78411595618857,"size":2048,"e_tot":0.001202284321296839,"heap":2368.0,"stack":6948.8},{"n":10,"mean":37242.5,"med":37219.0,"min":37200,"max":37474,"p95":37384.45,"p99":37456.09,"sd":84.38173841405364,"size":4096,"e_tot":0.00128492601517188,"heap":2368.0,"stack":6896.0},{"n":10,"mean":41247.6,"med":41245.0,"min":41227,"max":41302,"p95":41294.8,"p99":41300.56,"sd":26.158491291866714,"size":8192,"e_tot":0.0014231083923851415,"heap":2368.0,"stack":6896.0}]}}},{"id":"MBEDTLS_RSA_2048_SHA256","name":"RSA-2048","fam":"classico","lib":"mbedTLS","lvl":null,"lvl_approx":false,"sec":"112 bits clássicos · quebrado por Shor","std":"PKCS#1 v1.5","sig":256,"pk":256,"sk":null,"sizes_nominal":true,"run":"20260623_124610","run_label":"Baseline clássico (N=10 uniforme)","p_med":114.11381094527364,"p_liq":32.04039918056776,"idle":82.07341176470588,"ops":{"KeyGen":{"n":10,"mean":5714037.6,"med":4865459.0,"min":1809019,"max":16208544,"p95":12626142.59999999,"p99":15492063.72,"sd":4337786.587710301,"heap":16204.0,"stack":7328.0,"heap_max":16204,"stack_max":7328,"e_tot":0.1811251684501625,"e_liq":0.05085556823243704,"sizes":[]},"Sign":{"n":90,"mean":343928.0777777778,"med":341211.5,"min":337574,"max":583401,"p95":343564.3,"p99":370811.14999999985,"sd":25565.83508821739,"heap":12914.0,"stack":5620.622222222222,"heap_max":14260,"stack_max":5696,"e_tot":0.010901928790640196,"e_liq":0.0030609980281681545,"sizes":[{"n":10,"mean":364810.9,"med":340675.5,"min":338479,"max":583401,"p95":474858.74999999977,"p99":561692.55,"sd":76812.49942909321,"size":32,"e_tot":0.011563878353715315,"heap":13058.0,"stack":5616.0},{"n":10,"mean":341065.5,"med":341191.5,"min":339133,"max":342898,"p95":342713.5,"p99":342861.1,"sd":1118.4616667548335,"size":64,"e_tot":0.010811189996376452,"heap":12896.0,"stack":5616.0},{"n":10,"mean":342089.5,"med":342136.5,"min":340393,"max":344299,"p95":343669.9,"p99":344173.18,"sd":1118.7894499562165,"size":128,"e_tot":0.010843649035934218,"heap":12896.0,"stack":5625.6},{"n":10,"mean":340948.3,"med":341200.5,"min":337574,"max":343388,"p95":342967.7,"p99":343303.94,"sd":1646.4528909817682,"size":256,"e_tot":0.010807474957864566,"heap":12896.0,"stack":5616.0},{"n":10,"mean":341137.9,"med":341333.0,"min":339241,"max":342563,"p95":342561.2,"p99":342562.64,"sd":1136.1150616611565,"size":512,"e_tot":0.010813484951907686,"heap":12896.0,"stack":5632.0},{"n":10,"mean":341450.7,"med":341084.0,"min":340191,"max":343675,"p95":343238.95,"p99":343587.79,"sd":1054.3653225202986,"size":1024,"e_tot":0.010823400174147596,"heap":12896.0,"stack":5616.0},{"n":10,"mean":341220.4,"med":341298.5,"min":337884,"max":343845,"p95":343657.8,"p99":343807.56,"sd":2063.8574024815225,"size":2048,"e_tot":0.010816100060075181,"heap":12896.0,"stack":5616.0},{"n":10,"mean":340937.1,"med":340865.0,"min":338568,"max":343375,"p95":343027.6,"p99":343305.52,"sd":1501.154700000414,"size":4096,"e_tot":0.010807119937119403,"heap":12896.0,"stack":5616.0},{"n":10,"mean":341692.4,"med":341853.0,"min":338874,"max":344536,"p95":343897.45,"p99":344408.29,"sd":1680.5431132689087,"size":8192,"e_tot":0.010831061648621338,"heap":12896.0,"stack":5632.0}]},"Verify":{"n":90,"mean":41609.38888888889,"med":41543.0,"min":41480,"max":42127,"p95":41989.0,"p99":42026.43,"sd":160.59801826505105,"heap":12896.0,"stack":5552.0,"heap_max":12896,"stack_max":5552,"e_tot":0.0013189460936708435,"e_liq":0.0003703281749054114,"sizes":[{"n":10,"mean":41488.0,"med":41482.0,"min":41480,"max":41541,"p95":41515.35,"p99":41535.87,"sd":18.666666666666668,"size":32,"e_tot":0.0013150982745826422,"heap":12896.0,"stack":5552.0},{"n":10,"mean":41497.4,"med":41495.0,"min":41492,"max":41524,"p95":41511.4,"p99":41521.48,"sd":9.453982112198954,"size":64,"e_tot":0.001315396238422333,"heap":12896.0,"stack":5552.0},{"n":10,"mean":41500.8,"med":41498.0,"min":41496,"max":41527,"p95":41514.85,"p99":41524.57,"sd":9.366607354497857,"size":128,"e_tot":0.0013155040125771146,"heap":12896.0,"stack":5552.0},{"n":10,"mean":41514.4,"med":41511.0,"min":41507,"max":41555,"p95":41536.1,"p99":41551.22,"sd":14.4083309234623,"size":256,"e_tot":0.001315935109196241,"heap":12896.0,"stack":5552.0},{"n":10,"mean":41545.0,"med":41541.5,"min":41538,"max":41576,"p95":41562.05,"p99":41573.21,"sd":11.125546178852424,"size":512,"e_tot":0.0013169050765892759,"heap":12896.0,"stack":5552.0},{"n":10,"mean":41575.2,"med":41572.0,"min":41567,"max":41612,"p95":41595.35,"p99":41608.67,"sd":13.189221188362698,"size":1024,"e_tot":0.0013178623646699836,"heap":12896.0,"stack":5552.0},{"n":10,"mean":41622.5,"med":41613.5,"min":41611,"max":41700,"p95":41664.45,"p99":41692.89,"sd":27.403365567835724,"size":2048,"e_tot":0.0013193616933526813,"heap":12896.0,"stack":5552.0},{"n":10,"mean":41736.8,"med":41730.0,"min":41727,"max":41793,"p95":41769.6,"p99":41788.32,"sd":20.13730645123898,"size":4096,"e_tot":0.0013229848068501936,"heap":12896.0,"stack":5552.0},{"n":10,"mean":42004.4,"med":41989.0,"min":41986,"max":42127,"p95":42076.15,"p99":42116.83,"sd":43.874062193206285,"size":8192,"e_tot":0.0013314672667971256,"heap":12896.0,"stack":5552.0}]}}},{"id":"LIBOQS_ML_DSA_44","name":"ML-DSA-44","fam":"reticulado","lib":"liboqs","lvl":2,"lvl_approx":false,"sec":null,"std":"FIPS 204","sig":2420,"pk":1312,"sk":2560,"sizes_nominal":false,"run":"20260624_085939","run_label":"Tese — PQC curado (N estratificado)","p_med":141.38514637002342,"p_liq":59.67187151622224,"idle":81.71327485380118,"ops":{"KeyGen":{"n":30,"mean":300464.6,"med":300935.0,"min":295266,"max":306609,"p95":305341.6,"p99":306608.42,"sd":3338.683548119342,"heap":4236.0,"stack":38272.03333333333,"heap_max":4236,"stack_max":38273,"e_tot":0.011800342069447372,"e_liq":0.004980356946214752,"sizes":[]},"Sign":{"n":1900,"mean":668583.4366666666,"med":518721.5,"min":330821,"max":3425439,"p95":1304718.0,"p99":1826118.8699999999,"sd":330706.89259806013,"heap":544.0,"stack":52064.0,"heap_max":544,"stack_max":52064,"e_tot":0.02625771307046943,"e_liq":0.011082118036291012,"sizes":[{"n":100,"mean":596973.59,"med":507450.0,"min":330821,"max":2088261,"p95":1299056.0,"p99":1576477.5300000026,"sd":303577.171741499,"size":32,"e_tot":0.023445332889218982,"heap":544.0,"stack":52064.0},{"n":100,"mean":586423.81,"med":507428.0,"min":330825,"max":1658566,"p95":1218431.5999999996,"p99":1565920.8100000005,"sd":284208.94112019154,"size":64,"e_tot":0.02303100450325467,"heap":544.0,"stack":52064.0},{"n":100,"mean":679759.38,"med":510278.5,"min":333676,"max":2271992,"p95":1485087.3499999996,"p99":1838010.6500000022,"sd":399054.04726136074,"size":128,"e_tot":0.026696633177137885,"heap":544.0,"stack":52064.0},{"n":100,"mean":629043.2,"med":514167.0,"min":336490,"max":1740826,"p95":1130306.25,"p99":1662814.0000000005,"sd":292278.6398611967,"size":256,"e_tot":0.024704823584741083,"heap":544.0,"stack":52064.0},{"n":100,"mean":626073.15,"med":518748.5,"min":342119,"max":1927200,"p95":1312556.85,"p99":1754478.6600000008,"sd":319305.4025033807,"size":512,"e_tot":0.024588178875303235,"heap":544.0,"stack":52064.0},{"n":100,"mean":658254.73,"med":573613.5,"min":353396,"max":2206484,"p95":1321683.0999999999,"p99":1591647.4700000032,"sd":337639.9291647253,"size":1024,"e_tot":0.025852067041613958,"heap":544.0,"stack":52064.0},{"n":100,"mean":727202.03,"med":638039.5,"min":373136,"max":1958311,"p95":1351536.0499999998,"p99":1694898.7300000014,"sd":329327.6571924192,"size":2048,"e_tot":0.028559879292257825,"heap":544.0,"stack":52064.0},{"n":100,"mean":684175.62,"med":592014.0,"min":415410,"max":2170588,"p95":1383341.3,"p99":1829525.0800000017,"sd":314630.71125602204,"size":4096,"e_tot":0.0268700750490282,"heap":544.0,"stack":52064.0},{"n":100,"mean":829345.42,"med":762710.5,"min":499964,"max":2782716,"p95":1395599.5999999996,"p99":1744348.5600000054,"sd":367158.22773961164,"size":8192,"e_tot":0.03257142322166904,"heap":544.0,"stack":52064.0}],"tail":{"n":1000,"mean":619175.32,"med":513085.0,"min":336490,"max":3425439,"p95":1219448.55,"p99":1754539.8899999992,"sd":324855.4399496405,"e_tot":0.02431727590191836}},"Verify":{"n":270,"mean":327528.63703703706,"med":301223.0,"min":289927,"max":459068,"p95":459067.0,"p99":459067.0,"sd":53333.15068700086,"heap":544.0,"stack":36272.0,"heap_max":544,"stack_max":36272,"e_tot":0.012863245635515488,"e_liq":0.005428957429765962,"sizes":[{"n":30,"mean":289927.1666666667,"med":289927.0,"min":289927,"max":289931,"p95":289927.55,"p99":289930.13,"sd":0.7466399831028446,"size":32,"e_tot":0.011386498582170236,"heap":544.0,"stack":36272.0},{"n":30,"mean":289932.13333333336,"med":289932.0,"min":289932,"max":289936,"p95":289932.0,"p99":289934.84,"sd":0.7302967433402214,"size":64,"e_tot":0.011386693641307356,"heap":544.0,"stack":36272.0},{"n":30,"mean":292770.3,"med":292770.0,"min":292770,"max":292774,"p95":292772.65,"p99":292774.0,"sd":1.0221680811915899,"size":128,"e_tot":0.011498158810637685,"heap":544.0,"stack":36272.0},{"n":30,"mean":295595.1,"med":295595.0,"min":295594,"max":295597,"p95":295596.1,"p99":295597.0,"sd":0.5477225575051661,"size":256,"e_tot":0.01160909902215603,"heap":544.0,"stack":36272.0},{"n":30,"mean":301223.06666666665,"med":301223.0,"min":301223,"max":301225,"p95":301223.0,"p99":301224.42,"sd":0.3651483716701107,"size":512,"e_tot":0.011830129825192775,"heap":544.0,"stack":36272.0},{"n":30,"mean":312499.8333333333,"med":312500.0,"min":312498,"max":312500,"p95":312500.0,"p99":312500.0,"sd":0.5306686305052324,"size":1024,"e_tot":0.012273009632344793,"heap":544.0,"stack":36272.0},{"n":30,"mean":332231.06666666665,"med":332231.0,"min":332231,"max":332233,"p95":332231.0,"p99":332232.42,"sd":0.3651483716701107,"size":2048,"e_tot":0.01304792721925991,"heap":544.0,"stack":36272.0},{"n":30,"mean":374512.0333333333,"med":374512.0,"min":374512,"max":374513,"p95":374512.0,"p99":374512.71,"sd":0.18257418583505536,"size":4096,"e_tot":0.014708455180602339,"heap":544.0,"stack":36272.0},{"n":30,"mean":459067.0333333333,"med":459067.0,"min":459067,"max":459068,"p95":459067.0,"p99":459067.71,"sd":0.18257418583505536,"size":8192,"e_tot":0.018029238805968264,"heap":544.0,"stack":36272.0}]}}},{"id":"LIBOQS_FALCON_512","name":"Falcon-512","fam":"reticulado","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"FN-DSA (FIPS 206, rascunho)","sig":752,"pk":897,"sk":1281,"sizes_nominal":false,"run":"20260624_085939","run_label":"Tese — PQC curado (N estratificado)","p_med":141.20224962353078,"p_liq":59.488974769729595,"idle":81.71327485380118,"ops":{"KeyGen":{"n":1000,"mean":8828474.578,"med":6815988.5,"min":1695985,"max":48573975,"p95":23664601.799999993,"p99":35260860.97999999,"sd":7439585.74484314,"heap":2548.0,"stack":17449.617,"heap_max":2548,"stack_max":17456,"e_tot":0.34627790865493097,"e_liq":0.14588802817384477,"sizes":[]},"Sign":{"n":270,"mean":515058.47407407407,"med":488737.5,"min":475672,"max":650076,"p95":648225.2,"p99":649232.57,"sd":53875.905151568564,"heap":272.0,"stack":43345.24444444444,"heap_max":272,"stack_max":43392,"e_tot":0.02020205978525618,"e_liq":0.00851119460253556,"sizes":[{"n":30,"mean":477563.73333333334,"med":477719.5,"min":475672,"max":479283,"p95":478666.65,"p99":479107.26,"sd":1019.9892471824476,"size":32,"e_tot":0.018731409301466283,"heap":272.0,"stack":43358.933333333334},{"n":30,"mean":477435.13333333336,"med":477367.0,"min":475897,"max":479530,"p95":478972.2,"p99":479373.98,"sd":900.4937240905329,"size":64,"e_tot":0.018726365243326954,"heap":272.0,"stack":43352.0},{"n":30,"mean":480323.8333333333,"med":480339.5,"min":478265,"max":481699,"p95":481588.2,"p99":481672.61,"sd":907.6137368959875,"size":128,"e_tot":0.018839668281795702,"heap":272.0,"stack":43336.53333333333},{"n":30,"mean":483232.0,"med":483189.0,"min":480562,"max":485204,"p95":484438.5,"p99":484985.92,"sd":896.4566262561846,"size":256,"e_tot":0.018953734858355005,"heap":272.0,"stack":43346.666666666664},{"n":30,"mean":488857.2,"med":488737.5,"min":486721,"max":491155,"p95":490218.65,"p99":490915.17,"sd":1072.5553245114822,"size":512,"e_tot":0.019174371217961197,"heap":272.0,"stack":43345.6},{"n":30,"mean":497294.8333333333,"med":497158.5,"min":494959,"max":499388,"p95":498990.45,"p99":499343.05,"sd":1052.2983739491817,"size":1024,"e_tot":0.019505319220229293,"heap":272.0,"stack":43338.666666666664},{"n":30,"mean":520323.1,"med":520328.5,"min":517976,"max":522324,"p95":521769.15,"p99":522201.33,"sd":993.1650329923123,"size":2048,"e_tot":0.020408553403080374,"heap":272.0,"stack":43348.26666666667},{"n":30,"mean":562354.6,"med":562276.5,"min":560530,"max":564058,"p95":563730.75,"p99":564018.56,"sd":883.3036967485505,"size":4096,"e_tot":0.022057148501705773,"heap":272.0,"stack":43347.73333333333},{"n":30,"mean":648141.8333333334,"med":648190.5,"min":645995,"max":650076,"p95":649693.65,"p99":650017.71,"sd":935.8741841218547,"size":8192,"e_tot":0.02542196803938506,"heap":272.0,"stack":43332.8}]},"Verify":{"n":270,"mean":73893.42962962964,"med":47766.0,"min":36354,"max":207044,"p95":207042.0,"p99":207042.0,"sd":53845.96649780177,"heap":272.0,"stack":4640.0,"heap_max":272,"stack_max":4640,"e_tot":0.0028983106933616024,"e_liq":0.0012210678808016184,"sizes":[{"n":30,"mean":36378.066666666666,"med":36378.0,"min":36378,"max":36380,"p95":36378.0,"p99":36379.42,"sd":0.3651483716701107,"size":32,"e_tot":0.001426851347302253,"heap":272.0,"stack":4640.0},{"n":30,"mean":36379.13333333333,"med":36380.0,"min":36354,"max":36380,"p95":36380.0,"p99":36380.0,"sd":4.74692883171144,"size":64,"e_tot":0.0014268931850058453,"heap":272.0,"stack":4640.0},{"n":30,"mean":39243.63333333333,"med":39245.0,"min":39204,"max":39245,"p95":39245.0,"p99":39245.0,"sd":7.48554161923727,"size":128,"e_tot":0.0015392470305743463,"heap":272.0,"stack":4640.0},{"n":30,"mean":42050.1,"med":42050.0,"min":42050,"max":42053,"p95":42050.0,"p99":42052.13,"sd":0.5477225575051661,"size":256,"e_tot":0.0016493246435817864,"heap":272.0,"stack":4640.0},{"n":30,"mean":47764.63333333333,"med":47766.0,"min":47725,"max":47766,"p95":47766.0,"p99":47766.0,"sd":7.48554161923727,"size":512,"e_tot":0.0018734649108638202,"heap":272.0,"stack":4640.0},{"n":30,"mean":56154.1,"med":56154.0,"min":56154,"max":56157,"p95":56154.0,"p99":56156.13,"sd":0.5477225575051661,"size":1024,"e_tot":0.002202523679329086,"heap":272.0,"stack":4640.0},{"n":30,"mean":79063.06666666667,"med":79063.0,"min":79063,"max":79065,"p95":79063.0,"p99":79064.42,"sd":0.3651483716701107,"size":2048,"e_tot":0.0031010785765190336,"heap":272.0,"stack":4640.0},{"n":30,"mean":120966.06666666667,"med":120966.0,"min":120966,"max":120968,"p95":120966.0,"p99":120967.42,"sd":0.3651483716701107,"size":4096,"e_tot":0.004744633539289815,"heap":272.0,"stack":4640.0},{"n":30,"mean":207042.06666666668,"med":207042.0,"min":207042,"max":207044,"p95":207042.0,"p99":207043.42,"sd":0.3651483716701107,"size":8192,"e_tot":0.008120779327788437,"heap":272.0,"stack":4640.0}]}}},{"id":"LIBOQS_SPHINCS_SHA2_128F","name":"SPHINCS+-SHA2-128f","fam":"hash","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"Submissão r3.1 (2022)","sig":17088,"pk":32,"sk":64,"sizes_nominal":false,"run":"20260624_085939","run_label":"Tese — PQC curado (N estratificado)","p_med":131.70730132162421,"p_liq":49.99402646782303,"idle":81.71327485380118,"ops":{"KeyGen":{"n":30,"mean":239853.53333333333,"med":239818.5,"min":239815,"max":240879,"p95":239824.85,"p99":240574.21,"sd":193.69683623594912,"heap":300.0,"stack":3048.0,"heap_max":300,"stack_max":3048,"e_tot":0.008775128218830437,"e_liq":0.0033309010816298724,"sizes":[]},"Sign":{"n":270,"mean":5596372.622222222,"med":5595290.5,"min":5594865,"max":5602068,"p95":5601681.0,"p99":5601699.31,"sd":2150.3181535731223,"heap":112.0,"stack":2592.0,"heap_max":112,"stack_max":2592,"e_tot":0.20474531535086404,"e_liq":0.07771811138866055,"sizes":[{"n":30,"mean":5594884.566666666,"med":5594885.0,"min":5594865,"max":5594937,"p95":5594888.85,"p99":5594923.95,"sd":10.756500306817953,"size":32,"e_tot":0.20469087430046431,"heap":112.0,"stack":2592.0},{"n":30,"mean":5594920.433333334,"med":5594924.5,"min":5594890,"max":5594968,"p95":5594926.0,"p99":5594955.82,"sd":12.224010666782371,"size":64,"e_tot":0.20469218649542936,"heap":112.0,"stack":2592.0},{"n":30,"mean":5594964.533333333,"med":5594969.0,"min":5594943,"max":5595017,"p95":5594971.0,"p99":5595003.66,"sd":13.11680504973081,"size":128,"e_tot":0.20469379990987052,"heap":112.0,"stack":2592.0},{"n":30,"mean":5595068.6,"med":5595072.0,"min":5595038,"max":5595118,"p95":5595074.2,"p99":5595105.82,"sd":11.781341180018513,"size":256,"e_tot":0.20469760722648836,"heap":112.0,"stack":2592.0},{"n":30,"mean":5595287.3,"med":5595290.5,"min":5595268,"max":5595333,"p95":5595292.0,"p99":5595321.11,"sd":10.910766590217522,"size":512,"e_tot":0.20470560844504368,"heap":112.0,"stack":2592.0},{"n":30,"mean":5595704.866666666,"med":5595706.5,"min":5595672,"max":5595764,"p95":5595715.0,"p99":5595749.79,"sd":15.63535633799537,"size":1024,"e_tot":0.2047208852724849,"heap":112.0,"stack":2592.0},{"n":30,"mean":5596569.133333334,"med":5596571.0,"min":5596529,"max":5596625,"p95":5596600.0,"p99":5596617.75,"sd":30.923412995081378,"size":2048,"e_tot":0.2047525047808985,"heap":112.0,"stack":2592.0},{"n":30,"mean":5598274.466666667,"med":5598277.0,"min":5598236,"max":5598415,"p95":5598306.0,"p99":5598383.39,"sd":39.007279014203924,"size":4096,"e_tot":0.20481489501733938,"heap":112.0,"stack":2592.0},{"n":30,"mean":5601679.7,"med":5601680.5,"min":5601627,"max":5602068,"p95":5601754.45,"p99":5601989.99,"sd":82.03664025804315,"size":8192,"e_tot":0.2049394767097571,"heap":112.0,"stack":2592.0}]},"Verify":{"n":270,"mean":335887.825925926,"med":333762.0,"min":328200,"max":347417,"p95":347413.0,"p99":347413.0,"sd":5802.1132917138875,"heap":112.0,"stack":2804.4444444444443,"heap_max":112,"stack_max":2880,"e_tot":0.012288577527636442,"e_liq":0.004664551349877855,"sizes":[{"n":30,"mean":333760.6666666667,"med":333762.0,"min":333720,"max":333764,"p95":333764.0,"p99":333764.0,"sd":7.936529830292736,"size":32,"e_tot":0.012210754637214681,"heap":112.0,"stack":2880.0},{"n":30,"mean":340871.56666666665,"med":340872.5,"min":340840,"max":340877,"p95":340877.0,"p99":340877.0,"sd":7.46801609316799,"size":64,"e_tot":0.012470909484150215,"heap":112.0,"stack":2880.0},{"n":30,"mean":332194.63333333336,"med":332195.5,"min":332165,"max":332200,"p95":332200.0,"p99":332200.0,"sd":7.179872889727483,"size":128,"e_tot":0.012153460741627726,"heap":112.0,"stack":2880.0},{"n":30,"mean":341737.5333333333,"med":341738.0,"min":341710,"max":341739,"p95":341739.0,"p99":341739.0,"sd":5.2241701755387435,"size":256,"e_tot":0.012502591187678314,"heap":112.0,"stack":2880.0},{"n":30,"mean":334749.63333333336,"med":334750.0,"min":334737,"max":334752,"p95":334752.0,"p99":334752.0,"sd":3.112636462410353,"size":512,"e_tot":0.012246936340204599,"heap":112.0,"stack":2744.0},{"n":30,"mean":331011.9666666667,"med":331013.5,"min":330963,"max":331018,"p95":331018.0,"p99":331018.0,"sd":10.283845159490093,"size":1024,"e_tot":0.01211019245411947,"heap":112.0,"stack":2744.0},{"n":30,"mean":328208.4666666667,"med":328208.5,"min":328200,"max":328216,"p95":328211.0,"p99":328214.55,"sd":3.2348675113661076,"size":2048,"e_tot":0.012007625393215258,"heap":112.0,"stack":2744.0},{"n":30,"mean":333054.4,"med":333056.5,"min":332985,"max":333065,"p95":333065.0,"p99":333065.0,"sd":15.619616313888873,"size":4096,"e_tot":0.012184915615914657,"heap":112.0,"stack":2744.0},{"n":30,"mean":347401.56666666665,"med":347402.5,"min":347360,"max":347417,"p95":347413.0,"p99":347415.84,"sd":13.231840733450593,"size":8192,"e_tot":0.012709811894603053,"heap":112.0,"stack":2744.0}]}}},{"id":"LIBOQS_ML_DSA_65","name":"ML-DSA-65","fam":"reticulado","lib":"liboqs","lvl":3,"lvl_approx":false,"sec":null,"std":"FIPS 204","sig":3309,"pk":1952,"sk":4032,"sizes_nominal":false,"run":"20260624_085939","run_label":"Tese — PQC curado (N estratificado)","p_med":142.32278840570092,"p_liq":60.60951355189974,"idle":81.71327485380118,"ops":{"KeyGen":{"n":30,"mean":546240.4333333333,"med":546240.0,"min":546231,"max":546248,"p95":546246.0,"p99":546247.42,"sd":3.918860965174424,"heap":6348.0,"stack":60800.0,"heap_max":6348,"stack_max":60800,"e_tot":0.02159512822553844,"e_liq":0.009196490818531182,"sizes":[]},"Sign":{"n":1900,"mean":1015184.6688888888,"med":871100.0,"min":551574,"max":4912692,"p95":1987705.8499999985,"p99":2670303.8,"sd":479990.2673540685,"heap":544.0,"stack":79712.0,"heap_max":544,"stack_max":79712,"e_tot":0.04013442022860691,"e_liq":0.017091624707417208,"sizes":[{"n":100,"mean":1000291.63,"med":869450.5,"min":551574,"max":3407685,"p95":2357889.05,"p99":3094737.0900000017,"sd":560057.4221484514,"size":32,"e_tot":0.03954563722235658,"heap":544.0,"stack":79712.0},{"n":100,"mean":951711.17,"med":766642.0,"min":551578,"max":2563437,"p95":2032327.1,"p99":2453520.2700000005,"sd":457366.7696285837,"size":64,"e_tot":0.0376250520753478,"heap":544.0,"stack":79712.0},{"n":100,"mean":1072589.41,"med":873839.5,"min":554425,"max":3426537,"p95":2153431.15,"p99":3313681.9500000007,"sd":587675.1433780795,"size":128,"e_tot":0.04240386545711822,"heap":544.0,"stack":79712.0},{"n":100,"mean":1076006.56,"med":878276.5,"min":557245,"max":2897804,"p95":2261111.3499999996,"p99":2678635.820000001,"sd":558270.3885858395,"size":256,"e_tot":0.04253895943389614,"heap":544.0,"stack":79712.0},{"n":100,"mean":1018768.51,"med":879202.0,"min":562876,"max":3532835,"p95":2049304.65,"p99":2697078.980000004,"sd":514300.24974368233,"size":512,"e_tot":0.040276104189755885,"heap":544.0,"stack":79712.0},{"n":100,"mean":942166.11,"med":786100.0,"min":574146,"max":2800919,"p95":1629848.8499999996,"p99":2384327.0000000023,"sd":405225.17119268305,"size":1024,"e_tot":0.037247696643486754,"heap":544.0,"stack":79712.0},{"n":100,"mean":967270.95,"med":808910.5,"min":593883,"max":3342693,"p95":1859354.35,"p99":2299885.4100000053,"sd":430254.75869261916,"size":2048,"e_tot":0.03824019409661981,"heap":544.0,"stack":79712.0},{"n":100,"mean":1044532.95,"med":954086.5,"min":636163,"max":2441903,"p95":1814765.8499999996,"p99":2132160.710000002,"sd":395794.6854817067,"size":4096,"e_tot":0.04129467834045349,"heap":544.0,"stack":79712.0},{"n":100,"mean":1063324.73,"med":932647.0,"min":720711,"max":2314813,"p95":1890053.0499999998,"p99":2214404.2300000004,"sd":392128.2035197589,"size":8192,"e_tot":0.04203759459842751,"heap":544.0,"stack":79712.0}],"tail":{"n":1000,"mean":985499.934,"med":870502.5,"min":557245,"max":4912692,"p95":1939437.95,"p99":2575179.67,"sd":476241.9158071802,"e_tot":0.03896086071680951}},"Verify":{"n":270,"mean":544930.462962963,"med":518624.0,"min":507327,"max":676471,"p95":676468.0,"p99":676468.0,"sd":53333.058390137674,"heap":544.0,"stack":57808.0,"heap_max":544,"stack_max":57808,"e_tot":0.021543339715582897,"e_liq":0.009174436188832418,"sizes":[{"n":30,"mean":507328.0333333333,"med":507328.0,"min":507327,"max":507330,"p95":507328.0,"p99":507329.42,"sd":0.41384099339733366,"size":32,"e_tot":0.02005676120566122,"heap":544.0,"stack":57808.0},{"n":30,"mean":507332.9666666667,"med":507333.0,"min":507332,"max":507333,"p95":507333.0,"p99":507333.0,"sd":0.18257418583505536,"size":64,"e_tot":0.02005695624059348,"heap":544.0,"stack":57808.0},{"n":30,"mean":510176.3,"med":510176.0,"min":510176,"max":510183,"p95":510177.1,"p99":510181.55,"sd":1.316997630453711,"size":128,"e_tot":0.020169364887362054,"heap":544.0,"stack":57808.0},{"n":30,"mean":512993.3,"med":512993.0,"min":512993,"max":513002,"p95":512993.0,"p99":512999.39,"sd":1.6431676725154984,"size":256,"e_tot":0.020280732469289513,"heap":544.0,"stack":57808.0},{"n":30,"mean":518624.1666666667,"med":518624.0,"min":518624,"max":518629,"p95":518624.0,"p99":518627.55,"sd":0.9128709291752769,"size":512,"e_tot":0.020503343759606378,"heap":544.0,"stack":57808.0},{"n":30,"mean":529901.1,"med":529901.0,"min":529901,"max":529904,"p95":529901.0,"p99":529903.13,"sd":0.5477225575051661,"size":1024,"e_tot":0.020949167258680044,"heap":544.0,"stack":57808.0},{"n":30,"mean":549637.1,"med":549637.0,"min":549637,"max":549640,"p95":549637.0,"p99":549639.13,"sd":0.5477225575051661,"size":2048,"e_tot":0.021729412412006408,"heap":544.0,"stack":57808.0},{"n":30,"mean":591913.1,"med":591913.0,"min":591913,"max":591916,"p95":591913.0,"p99":591915.13,"sd":0.5477225575051661,"size":4096,"e_tot":0.023400756357184024,"heap":544.0,"stack":57808.0},{"n":30,"mean":676468.1,"med":676468.0,"min":676468,"max":676471,"p95":676468.0,"p99":676470.13,"sd":0.5477225575051661,"size":8192,"e_tot":0.02674356284986293,"heap":544.0,"stack":57808.0}]}}},{"id":"LIBOQS_ML_DSA_87","name":"ML-DSA-87","fam":"reticulado","lib":"liboqs","lvl":5,"lvl_approx":false,"sec":null,"std":"FIPS 204","sig":4627,"pk":2592,"sk":4896,"sizes_nominal":false,"run":"20260624_085939","run_label":"Tese — PQC curado (N estratificado)","p_med":142.6589331395349,"p_liq":60.945658285733714,"idle":81.71327485380118,"ops":{"KeyGen":{"n":30,"mean":939971.9333333333,"med":941856.0,"min":927680,"max":950366,"p95":946255.4,"p99":949542.98,"sd":5636.971092603773,"heap":7852.0,"stack":97664.0,"heap_max":7852,"stack_max":97664,"e_tot":0.0372487203306776,"e_liq":0.01591311340197606,"sizes":[]},"Sign":{"n":1900,"mean":1433781.4933333332,"med":1262143.0,"min":965636,"max":4474091,"p95":2428283.6999999997,"p99":3155125.0,"sd":496549.7027477109,"heap":544.0,"stack":122720.0,"heap_max":544,"stack_max":122720,"e_tot":0.05681714949837292,"e_liq":0.024272988041417313,"sizes":[{"n":100,"mean":1368968.26,"med":1256448.0,"min":965636,"max":3018180,"p95":2151446.249999999,"p99":3010148.13,"sd":468149.4775233723,"size":32,"e_tot":0.054248764298190394,"heap":544.0,"stack":122720.0},{"n":100,"mean":1395526.25,"med":1258558.5,"min":965638,"max":2567408,"p95":2412354.0,"p99":2437791.2600000007,"sd":427456.85193593195,"size":64,"e_tot":0.055301190553671074,"heap":544.0,"stack":122720.0},{"n":100,"mean":1357366.3,"med":1185617.5,"min":968480,"max":3156214,"p95":2275800.25,"p99":2868161.6200000015,"sd":457152.77152008493,"size":128,"e_tot":0.05378900784376608,"heap":544.0,"stack":122720.0},{"n":100,"mean":1450173.89,"med":1262218.5,"min":971295,"max":3293783,"p95":2712497.85,"p99":3002248.7900000014,"sd":514299.5527802033,"size":256,"e_tot":0.05746673889283589,"heap":544.0,"stack":122720.0},{"n":100,"mean":1431115.52,"med":1267741.0,"min":976931,"max":3300097,"p95":2579106.3,"p99":3162113.7700000005,"sd":535576.8272172259,"size":512,"e_tot":0.05671150368961964,"heap":544.0,"stack":122720.0},{"n":100,"mean":1384405.12,"med":1276939.5,"min":988201,"max":2872630,"p95":2166792.1999999997,"p99":2738994.8500000006,"sd":441060.663051673,"size":1024,"e_tot":0.05486048818114161,"heap":544.0,"stack":122720.0},{"n":100,"mean":1389466.46,"med":1155458.0,"min":1007937,"max":3199915,"p95":2597488.45,"p99":3049431.040000001,"sd":492226.19354761293,"size":2048,"e_tot":0.055061056337990626,"heap":544.0,"stack":122720.0},{"n":100,"mean":1500502.12,"med":1341132.5,"min":1050216,"max":3668193,"p95":2368246.7499999995,"p99":3092172.390000003,"sd":493150.94719911,"size":4096,"e_tot":0.05946111989244733,"heap":544.0,"stack":122720.0},{"n":100,"mean":1626509.52,"med":1425647.5,"min":1134769,"max":4194887,"p95":2880060.85,"p99":3335519.4800000046,"sd":584161.2824279164,"size":8192,"e_tot":0.0644544757956936,"heap":544.0,"stack":122720.0}],"tail":{"n":1000,"mean":1400512.37,"med":1262128.0,"min":971294,"max":4474091,"p95":2421283.6,"p99":3155154.46,"sd":495983.6716176859,"e_tot":0.05549877793136711}},"Verify":{"n":270,"mean":940366.0814814814,"med":914068.0,"min":902763,"max":1071907,"p95":1071904.0,"p99":1071904.0,"sd":53332.94412138754,"heap":544.0,"stack":92912.0,"heap_max":544,"stack_max":92912,"e_tot":0.03726433942909808,"e_liq":0.01591978607374022,"sizes":[{"n":30,"mean":902763.0,"med":902763.0,"min":902763,"max":902763,"p95":902763.0,"p99":902763.0,"sd":0.0,"size":32,"e_tot":0.035774224016068314,"heap":544.0,"stack":92912.0},{"n":30,"mean":902765.0333333333,"med":902765.0,"min":902763,"max":902768,"p95":902765.0,"p99":902767.13,"sd":0.6686751354593717,"size":64,"e_tot":0.03577430459194722,"heap":544.0,"stack":92912.0},{"n":30,"mean":905614.1,"med":905614.0,"min":905614,"max":905617,"p95":905614.0,"p99":905616.13,"sd":0.5477225575051661,"size":128,"e_tot":0.03588720592836668,"heap":544.0,"stack":92912.0},{"n":30,"mean":908424.0333333333,"med":908424.0,"min":908421,"max":908428,"p95":908424.0,"p99":908426.84,"sd":0.9278574999588488,"size":256,"e_tot":0.03599855650934628,"heap":544.0,"stack":92912.0},{"n":30,"mean":914068.0,"med":914068.0,"min":914068,"max":914068,"p95":914068.0,"p99":914068.0,"sd":0.0,"size":512,"e_tot":0.03622221269360788,"heap":544.0,"stack":92912.0},{"n":30,"mean":925340.0,"med":925340.0,"min":925340,"max":925340,"p95":925340.0,"p99":925340.0,"sd":0.0,"size":1024,"e_tot":0.036668893664260335,"heap":544.0,"stack":92912.0},{"n":30,"mean":945069.2333333333,"med":945069.0,"min":945069,"max":945074,"p95":945070.1,"p99":945073.13,"sd":0.9714309861845772,"size":2048,"e_tot":0.03745071349175875,"heap":544.0,"stack":92912.0},{"n":30,"mean":987347.1333333333,"med":987347.0,"min":987347,"max":987349,"p95":987348.1,"p99":987349.0,"sd":0.5074162634049248,"size":4096,"e_tot":0.03912608018880874,"heap":544.0,"stack":92912.0},{"n":30,"mean":1071904.2,"med":1071904.0,"min":1071904,"max":1071907,"p95":1071905.65,"p99":1071907.0,"sd":0.7611243951073873,"size":8192,"e_tot":0.04247686377771851,"heap":544.0,"stack":92912.0}]}}},{"id":"LIBOQS_FALCON_1024","name":"Falcon-1024","fam":"reticulado","lib":"liboqs","lvl":5,"lvl_approx":false,"sec":null,"std":"FN-DSA (FIPS 206, rascunho)","sig":1462,"pk":1793,"sk":2305,"sizes_nominal":false,"run":"20260624_085939","run_label":"Tese — PQC curado (N estratificado)","p_med":138.23627853473067,"p_liq":56.52300368092949,"idle":81.71327485380118,"ops":{"KeyGen":{"n":1000,"mean":16086379.984,"med":11845327.5,"min":3391698,"max":106982573,"p95":41609626.5,"p99":66682305.07999999,"sd":13445378.166572386,"heap":4468.0,"stack":34349.76,"heap_max":4468,"stack_max":34352,"e_tot":0.6177003622454834,"e_liq":0.2525695875134618,"sizes":[]},"Sign":{"n":270,"mean":1060284.062962963,"med":1034289.0,"min":1020965,"max":1195571,"p95":1193278.05,"p99":1194828.8,"sd":53820.76661858671,"heap":272.0,"stack":84442.42962962962,"heap_max":272,"stack_max":84464,"e_tot":0.04071381195935669,"e_liq":0.016647344442690677,"sizes":[{"n":30,"mean":1022864.7333333333,"med":1022661.5,"min":1020965,"max":1026212,"p95":1025085.9,"p99":1026013.06,"sd":1177.1098133325022,"size":32,"e_tot":0.03927694838344991,"heap":272.0,"stack":84428.26666666666},{"n":30,"mean":1023035.4333333333,"med":1023110.0,"min":1020973,"max":1025399,"p95":1024915.8,"p99":1025281.84,"sd":1267.1815503743712,"size":64,"e_tot":0.03928350308699043,"heap":272.0,"stack":84432.53333333334},{"n":30,"mean":1025837.3666666667,"med":1025863.5,"min":1023730,"max":1029531,"p95":1028584.35,"p99":1029407.46,"sd":1470.814423309784,"size":128,"e_tot":0.039391094430518886,"heap":272.0,"stack":84442.66666666667},{"n":30,"mean":1028300.5,"med":1028231.0,"min":1025290,"max":1031291,"p95":1029518.65,"p99":1030780.02,"sd":1236.2207076129384,"size":256,"e_tot":0.039485676204278564,"heap":272.0,"stack":84429.33333333333},{"n":30,"mean":1034324.2666666667,"med":1034289.0,"min":1032422,"max":1037473,"p95":1035820.1,"p99":1036996.53,"sd":1123.3746245693985,"size":512,"e_tot":0.03971698261726789,"heap":272.0,"stack":84452.26666666666},{"n":30,"mean":1042216.0,"med":1042085.0,"min":1039741,"max":1044855,"p95":1044698.8,"p99":1044835.28,"sd":1532.6341759341592,"size":1024,"e_tot":0.040020017019264685,"heap":272.0,"stack":84441.06666666667},{"n":30,"mean":1065075.3666666667,"med":1064870.5,"min":1063195,"max":1068036,"p95":1066268.2,"p99":1067552.57,"sd":967.9863380103629,"size":2048,"e_tot":0.040897793068614935,"heap":272.0,"stack":84464.0},{"n":30,"mean":1107560.0333333334,"med":1107773.5,"min":1104716,"max":1109895,"p95":1109017.3,"p99":1109643.86,"sd":1236.0362812254934,"size":4096,"e_tot":0.04252916035050063,"heap":272.0,"stack":84444.8},{"n":30,"mean":1193342.8666666667,"med":1193172.5,"min":1191678,"max":1195571,"p95":1195184.55,"p99":1195513.87,"sd":1022.2589162995953,"size":8192,"e_tot":0.04582313247332426,"heap":272.0,"stack":84446.93333333333}]},"Verify":{"n":270,"mean":104540.47037037037,"med":78411.0,"min":67024,"max":237690,"p95":237688.0,"p99":237688.0,"sd":53845.09007557078,"heap":272.0,"stack":8736.0,"heap_max":272,"stack_max":8736,"e_tot":0.004014245994519522,"e_liq":0.0016413726087640404,"sizes":[{"n":30,"mean":67024.16666666667,"med":67024.0,"min":67024,"max":67029,"p95":67024.0,"p99":67027.55,"sd":0.9128709291752769,"size":32,"e_tot":0.0025736587144143184,"heap":272.0,"stack":8736.0},{"n":30,"mean":67031.0,"med":67031.0,"min":67031,"max":67031,"p95":67031.0,"p99":67031.0,"sd":0.0,"size":64,"e_tot":0.0025739211073504253,"heap":272.0,"stack":8736.0},{"n":30,"mean":69893.06666666667,"med":69893.0,"min":69893,"max":69895,"p95":69893.0,"p99":69894.42,"sd":0.3651483716701107,"size":128,"e_tot":0.0026838215087166208,"heap":272.0,"stack":8736.0},{"n":30,"mean":72696.06666666667,"med":72696.0,"min":72696,"max":72698,"p95":72696.0,"p99":72697.42,"sd":0.3651483716701107,"size":256,"e_tot":0.002791453811142412,"heap":272.0,"stack":8736.0},{"n":30,"mean":78411.1,"med":78411.0,"min":78411,"max":78414,"p95":78411.0,"p99":78413.13,"sd":0.5477225575051661,"size":512,"e_tot":0.0030109051832818397,"heap":272.0,"stack":8736.0},{"n":30,"mean":86799.1,"med":86799.0,"min":86799,"max":86802,"p95":86799.0,"p99":86801.13,"sd":0.5477225575051661,"size":1024,"e_tot":0.0033329957122677618,"heap":272.0,"stack":8736.0},{"n":30,"mean":109708.93333333333,"med":109709.0,"min":109707,"max":109709,"p95":109709.0,"p99":109709.0,"sd":0.3651483716701107,"size":2048,"e_tot":0.004212709629448573,"heap":272.0,"stack":8736.0},{"n":30,"mean":151614.1,"med":151614.0,"min":151614,"max":151617,"p95":151614.0,"p99":151616.13,"sd":0.5477225575051661,"size":4096,"e_tot":0.005821824710386808,"heap":272.0,"stack":8736.0},{"n":30,"mean":237686.7,"med":237688.0,"min":237645,"max":237690,"p95":237689.1,"p99":237690.0,"sd":7.892161104320649,"size":8192,"e_tot":0.009126923573666935,"heap":272.0,"stack":8736.0}]}}},{"id":"LIBOQS_SLH_DSA_SHA2_128F","name":"SLH-DSA-SHA2-128f","fam":"hash","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"FIPS 205","sig":17088,"pk":32,"sk":64,"sizes_nominal":false,"run":"20260912_151758","run_label":"Exploratório — fase 1","p_med":136.8070823117338,"p_liq":50.114964664674986,"idle":86.69211764705882,"ops":{"KeyGen":{"n":30,"mean":131621.53333333333,"med":131593.0,"min":131593,"max":132418,"p95":131610.05,"p99":132187.74,"sd":150.53484722776005,"heap":228.0,"stack":3744.0,"heap_max":228,"stack_max":3744,"e_tot":0.00500187720686943,"e_liq":0.0018322801366973166,"sizes":[]},"Sign":{"n":270,"mean":3084988.222222222,"med":3083912.0,"min":3082526,"max":3091106,"p95":3090956.55,"p99":3091009.93,"sd":2396.929363628709,"heap":40.0,"stack":4000.0,"heap_max":40,"stack_max":4000,"e_tot":0.11723562156896802,"e_liq":0.04294557659655699,"sizes":[{"n":30,"mean":3083370.5,"med":3083454.5,"min":3082526,"max":3083696,"p95":3083500.1,"p99":3083639.45,"sd":276.12887420987647,"size":32,"e_tot":0.11717414494196439,"heap":40.0,"stack":4000.0},{"n":30,"mean":3083406.966666667,"med":3083483.0,"min":3082608,"max":3083565,"p95":3083541.7,"p99":3083560.07,"sd":259.82546971504485,"size":64,"e_tot":0.11717553074703893,"heap":40.0,"stack":4000.0},{"n":30,"mean":3083344.2,"med":3083535.5,"min":3082632,"max":3083605,"p95":3083592.65,"p99":3083604.42,"sd":370.3244057812574,"size":128,"e_tot":0.11717314549022417,"heap":40.0,"stack":4000.0},{"n":30,"mean":3083618.466666667,"med":3083668.0,"min":3082823,"max":3083740,"p95":3083732.1,"p99":3083737.97,"sd":215.88147024560098,"size":256,"e_tot":0.11718356816312474,"heap":40.0,"stack":4000.0},{"n":30,"mean":3083740.3333333335,"med":3083927.0,"min":3083032,"max":3084012,"p95":3083986.85,"p99":3084005.62,"sd":362.53935180776637,"size":512,"e_tot":0.11718819933620744,"heap":40.0,"stack":4000.0},{"n":30,"mean":3084290.7333333334,"med":3084342.5,"min":3083449,"max":3084428,"p95":3084401.0,"p99":3084420.17,"sd":228.81553078066352,"size":1024,"e_tot":0.11720911561901422,"heap":40.0,"stack":4000.0},{"n":30,"mean":3085179.7666666666,"med":3085292.5,"min":3084346,"max":3085362,"p95":3085357.2,"p99":3085361.13,"sd":306.35630409291605,"size":2048,"e_tot":0.117242900634684,"heap":40.0,"stack":4000.0},{"n":30,"mean":3087060.8666666667,"med":3087136.0,"min":3086255,"max":3087277,"p95":3087194.3,"p99":3087256.41,"sd":262.3320787479676,"size":4096,"e_tot":0.1173143861353886,"heap":40.0,"stack":4000.0},{"n":30,"mean":3090882.1666666665,"med":3090954.0,"min":3090105,"max":3091106,"p95":3091016.95,"p99":3091081.35,"sd":234.48036214123573,"size":8192,"e_tot":0.11745960305306577,"heap":40.0,"stack":4000.0}]},"Verify":{"n":270,"mean":186320.8,"med":185368.0,"min":176932,"max":194383,"p95":194381.65,"p99":194383.0,"sd":4783.18811927637,"heap":0.0,"stack":3953.777777777778,"heap_max":0,"stack_max":3968,"e_tot":0.007080556950552247,"e_liq":0.002593738974526104,"sizes":[{"n":30,"mean":184909.3,"med":184909.0,"min":184909,"max":184918,"p95":184909.0,"p99":184915.39,"sd":1.6431676725154984,"size":32,"e_tot":0.007026917173695855,"heap":0.0,"stack":3952.0},{"n":30,"mean":183608.26666666666,"med":183608.0,"min":183608,"max":183616,"p95":183608.0,"p99":183613.68,"sd":1.4605934866804429,"size":64,"e_tot":0.006977475347494843,"heap":0.0,"stack":3952.0},{"n":30,"mean":185368.26666666666,"med":185368.0,"min":185368,"max":185376,"p95":185368.0,"p99":185373.68,"sd":1.4605934866804429,"size":128,"e_tot":0.007044358809958358,"heap":0.0,"stack":3952.0},{"n":30,"mean":190925.3,"med":190925.0,"min":190925,"max":190934,"p95":190925.0,"p99":190931.39,"sd":1.6431676725154984,"size":256,"e_tot":0.007255537009025686,"heap":0.0,"stack":3952.0},{"n":30,"mean":187223.9,"med":187223.0,"min":187223,"max":187250,"p95":187223.0,"p99":187242.17,"sd":4.929503017546495,"size":512,"e_tot":0.007114876527228838,"heap":0.0,"stack":3952.0},{"n":30,"mean":183655.23333333334,"med":183655.0,"min":183655,"max":183662,"p95":183655.0,"p99":183659.97,"sd":1.2780193008453875,"size":1024,"e_tot":0.006979260173226114,"heap":0.0,"stack":3952.0},{"n":30,"mean":176933.86666666667,"med":176934.5,"min":176932,"max":176944,"p95":176935.0,"p99":176941.39,"sd":2.4173700918393815,"size":2048,"e_tot":0.006723835016888889,"heap":0.0,"stack":3952.0},{"n":30,"mean":194381.4,"med":194380.0,"min":194380,"max":194383,"p95":194383.0,"p99":194383.0,"sd":1.5222487902147745,"size":4096,"e_tot":0.007386875608241681,"heap":0.0,"stack":3968.0},{"n":30,"mean":189881.66666666666,"med":189881.0,"min":189879,"max":189903,"p95":189883.0,"p99":189897.2,"sd":4.497764451088036,"size":8192,"e_tot":0.007215876889209963,"heap":0.0,"stack":3952.0}]}}},{"id":"LIBOQS_SPHINCS_SHA2_128S","name":"SPHINCS+-SHA2-128s","fam":"hash","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"Submissão r3.1 (2022)","sig":7856,"pk":32,"sk":64,"sizes_nominal":false,"run":"20260912_151758","run_label":"Exploratório — fase 1","p_med":135.12739173056391,"p_liq":48.43527408350509,"idle":86.69211764705882,"ops":{"KeyGen":{"n":30,"mean":15367347.3,"med":15367328.0,"min":15367295,"max":15368319,"p95":15367355.5,"p99":15368046.11,"sd":184.63872459668275,"heap":300.0,"stack":3240.0,"heap_max":300,"stack_max":3240,"e_tot":0.5768193217963121,"e_liq":0.20675602178108665,"sizes":[]},"Sign":{"n":27,"mean":116811679.25925927,"med":116810578,"min":116810127,"max":116817378,"p95":116817055.8,"p99":116817296.88,"sd":2241.770498659702,"heap":112.0,"stack":2672.0,"heap_max":112,"stack_max":2672,"e_tot":4.384571539436365,"e_liq":1.5716126947435303,"sizes":[{"n":3,"mean":116810193.0,"med":116810173,"min":116810127,"max":116810279,"p95":116810268.4,"p99":116810276.88,"sd":77.9487010796203,"size":32,"e_tot":4.3845157521204925,"heap":112.0,"stack":2672.0},{"n":3,"mean":116810191.66666667,"med":116810187,"min":116810175,"max":116810213,"p95":116810210.4,"p99":116810212.48,"sd":19.42506971244462,"size":64,"e_tot":4.384515702073311,"heap":112.0,"stack":2672.0},{"n":3,"mean":116810267.66666667,"med":116810272,"min":116810242,"max":116810289,"p95":116810287.3,"p99":116810288.66,"sd":23.79775899813538,"size":128,"e_tot":4.384518554762692,"heap":112.0,"stack":2672.0},{"n":3,"mean":116810359.33333333,"med":116810356,"min":116810335,"max":116810387,"p95":116810383.9,"p99":116810386.38,"sd":26.159765544311238,"size":256,"e_tot":4.3845219955064625,"heap":112.0,"stack":2672.0},{"n":3,"mean":116810578.0,"med":116810578,"min":116810550,"max":116810606,"p95":116810603.2,"p99":116810605.44,"sd":28.0,"size":512,"e_tot":4.3845302032443305,"heap":112.0,"stack":2672.0},{"n":3,"mean":116810934.66666667,"med":116810932,"min":116810898,"max":116810974,"p95":116810969.8,"p99":116810973.16,"sd":38.07011076071796,"size":1024,"e_tot":4.384543590865549,"heap":112.0,"stack":2672.0},{"n":3,"mean":116811871.0,"med":116811891,"min":116811822,"max":116811900,"p95":116811899.1,"p99":116811899.82,"sd":42.67317658670374,"size":2048,"e_tot":4.3845787364991935,"heap":112.0,"stack":2672.0},{"n":3,"mean":116813559.33333333,"med":116813557,"min":116813490,"max":116813631,"p95":116813623.6,"p99":116813629.52,"sd":70.52895386529799,"size":4096,"e_tot":4.384642108743557,"heap":112.0,"stack":2672.0},{"n":3,"mean":116817158.66666667,"med":116817066,"min":116817032,"max":116817378,"p95":116817346.8,"p99":116817371.76,"sd":190.7074548446739,"size":8192,"e_tot":4.384777211111696,"heap":112.0,"stack":2672.0}]},"Verify":{"n":270,"mean":116687.06666666668,"med":118706.5,"min":106603,"max":122519,"p95":122490.0,"p99":122490.0,"sd":4905.482902686563,"heap":112.0,"stack":2053.4518518518516,"heap_max":112,"stack_max":2096,"e_tot":0.004379894157599194,"e_liq":0.0015699361266667312,"sizes":[{"n":30,"mean":106605.36666666667,"med":106605.5,"min":106603,"max":106630,"p95":106606.0,"p99":106623.04,"sd":4.88123312100633,"size":32,"e_tot":0.004001473650596408,"heap":112.0,"stack":2063.2},{"n":30,"mean":122490.03333333334,"med":122490.0,"min":122488,"max":122519,"p95":122490.0,"p99":122510.59,"sd":5.56146429076653,"size":64,"e_tot":0.00459771075481199,"heap":112.0,"stack":2040.0},{"n":30,"mean":119339.36666666667,"med":119339.5,"min":119337,"max":119364,"p95":119340.0,"p99":119357.04,"sd":4.88123312100633,"size":128,"e_tot":0.004479449263456685,"heap":112.0,"stack":2064.0},{"n":30,"mean":119395.53333333334,"med":119395.5,"min":119393,"max":119425,"p95":119396.0,"p99":119416.59,"sd":5.757953020692835,"size":256,"e_tot":0.004481557501003593,"heap":112.0,"stack":2065.0666666666666},{"n":30,"mean":114757.43333333333,"med":114762.5,"min":114751,"max":114765,"p95":114763.0,"p99":114764.42,"sd":6.134601318205881,"size":512,"e_tot":0.004307464624452057,"heap":112.0,"stack":2052.8},{"n":30,"mean":110156.63333333333,"med":110156.5,"min":110154,"max":110189,"p95":110157.0,"p99":110179.72,"sd":6.2889247660187255,"size":1024,"e_tot":0.004134771817820396,"heap":112.0,"stack":2040.0},{"n":30,"mean":120166.26666666666,"med":120165.5,"min":120157,"max":120197,"p95":120174.0,"p99":120190.33,"sd":10.288706005342354,"size":2048,"e_tot":0.004510487274629464,"heap":112.0,"stack":2040.8},{"n":30,"mean":118564.13333333333,"med":118565.0,"min":118561,"max":118595,"p95":118565.0,"p99":118586.3,"sd":6.162922131213594,"size":4096,"e_tot":0.004450350580591151,"heap":112.0,"stack":2063.2},{"n":30,"mean":118708.83333333333,"med":118706.5,"min":118703,"max":118715,"p95":118715.0,"p99":118715.0,"sd":6.000478908090319,"size":8192,"e_tot":0.004455781951030988,"heap":112.0,"stack":2052.0}]}}},{"id":"LIBOQS_MAYO_1","name":"MAYO-1","fam":"multivariada","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"Onramp NIST, 3ª rodada","sig":454,"pk":1420,"sk":24,"sizes_nominal":false,"run":"20260912_151758","run_label":"Exploratório — fase 1","p_med":137.3962735114801,"p_liq":50.70415586442128,"idle":86.69211764705882,"ops":{"KeyGen":{"n":30,"mean":271598.9,"med":271599.0,"min":271595,"max":271600,"p95":271599.0,"p99":271599.71,"sd":0.7588557629520364,"heap":2272.0,"stack":153936.0,"heap_max":2272,"stack_max":153936,"e_tot":0.01036574354161587,"e_liq":0.0038253313772792694,"sizes":[]},"Sign":{"n":1900,"mean":506692.34777777776,"med":472848.0,"min":470005,"max":640537,"p95":640528.0,"p99":640528.0,"sd":41089.141340393035,"heap":736.0,"stack":193296.0,"heap_max":736,"stack_max":193296,"e_tot":0.019338233444847096,"e_liq":0.007136502160287221,"sizes":[{"n":100,"mean":470014.08,"med":470014.0,"min":470014,"max":470022,"p95":470014.0,"p99":470014.08,"sd":0.8,"size":32,"e_tot":0.0179383841916463,"heap":736.0,"stack":193296.0},{"n":100,"mean":470005.12,"med":470005.0,"min":470005,"max":470011,"p95":470005.0,"p99":470011.0,"sd":0.8442317648177382,"size":64,"e_tot":0.017938042227587787,"heap":736.0,"stack":193296.0},{"n":100,"mean":470039.14,"med":470039.0,"min":470039,"max":470046,"p95":470039.0,"p99":470046.0,"sd":0.9849370589540278,"size":128,"e_tot":0.01793934062237247,"heap":736.0,"stack":193296.0},{"n":100,"mean":472850.14,"med":472850.0,"min":472850,"max":472857,"p95":472850.0,"p99":472857.0,"sd":0.9849370589540278,"size":256,"e_tot":0.018046624212606017,"heap":736.0,"stack":193296.0},{"n":100,"mean":478590.12,"med":478590.0,"min":478590,"max":478597,"p95":478590.0,"p99":478595.02,"sd":0.8561128973034414,"size":512,"e_tot":0.018265694174281134,"heap":736.0,"stack":193296.0},{"n":100,"mean":491144.13,"med":489723.0,"min":489723,"max":631821,"p95":489723.0,"p99":491150.91000000073,"sd":14209.784882864087,"size":1024,"e_tot":0.018744825894177208,"heap":736.0,"stack":193296.0},{"n":100,"mean":512656.1,"med":512656.0,"min":512656,"max":512662,"p95":512656.0,"p99":512660.02,"sd":0.7177405625652734,"size":2048,"e_tot":0.019565843814702413,"heap":736.0,"stack":193296.0},{"n":100,"mean":554404.16,"med":554404.0,"min":554404,"max":554413,"p95":554404.0,"p99":554411.02,"sd":1.1345804190416506,"size":4096,"e_tot":0.021159184889795107,"heap":736.0,"stack":193296.0},{"n":100,"mean":640528.14,"med":640528.0,"min":640528,"max":640537,"p95":640528.0,"p99":640533.04,"sd":1.0251385715643964,"size":8192,"e_tot":0.02444616097645545,"heap":736.0,"stack":193296.0}],"tail":{"n":1000,"mean":472848.007,"med":472848.0,"min":472848,"max":472855,"p95":472848.0,"p99":472848.0,"sd":0.22135943621178655,"e_tot":0.01804654280531396}},"Verify":{"n":270,"mean":284684.6666666667,"med":256727.0,"min":248150,"max":418682,"p95":418681.0,"p99":418681.0,"sd":54348.244140199015,"heap":736.0,"stack":213964.44444444444,"heap_max":736,"stack_max":213968,"e_tot":0.010865170090516078,"e_liq":0.004009637697465969,"sizes":[{"n":30,"mean":248173.13333333333,"med":248173.0,"min":248173,"max":248177,"p95":248173.0,"p99":248175.84,"sd":0.7302967433402214,"size":32,"e_tot":0.009471684362685468,"heap":736.0,"stack":213968.0},{"n":30,"mean":248150.2,"med":248150.0,"min":248150,"max":248156,"p95":248150.0,"p99":248154.26,"sd":1.0954451150103321,"size":64,"e_tot":0.009470809097535692,"heap":736.0,"stack":213968.0},{"n":30,"mean":248184.63333333333,"med":248184.0,"min":248184,"max":248203,"p95":248184.0,"p99":248197.49,"sd":3.468909530866052,"size":128,"e_tot":0.009472123267448075,"heap":736.0,"stack":213968.0},{"n":30,"mean":250988.46666666667,"med":250988.0,"min":250988,"max":251002,"p95":250988.0,"p99":250997.94,"sd":2.556038601690775,"size":256,"e_tot":0.009579133337322318,"heap":736.0,"stack":213968.0},{"n":30,"mean":256727.93333333332,"med":256727.0,"min":256727,"max":256755,"p95":256727.0,"p99":256746.88,"sd":5.11207720338155,"size":512,"e_tot":0.009798183707306582,"heap":736.0,"stack":213968.0},{"n":30,"mean":267883.06666666665,"med":267883.0,"min":267883,"max":267885,"p95":267883.0,"p99":267884.42,"sd":0.3651483716701107,"size":1024,"e_tot":0.010223926415785387,"heap":736.0,"stack":213968.0},{"n":30,"mean":290800.7,"med":290801.0,"min":290792,"max":290801,"p95":290801.0,"p99":290801.0,"sd":1.6431676725154984,"size":2048,"e_tot":0.011098592365147188,"heap":736.0,"stack":213968.0},{"n":30,"mean":332572.8333333333,"med":332573.0,"min":332568,"max":332573,"p95":332573.0,"p99":332573.0,"sd":0.9128709291752769,"size":4096,"e_tot":0.012692852214209597,"heap":736.0,"stack":213968.0},{"n":30,"mean":418681.0333333333,"med":418681.0,"min":418681,"max":418682,"p95":418681.0,"p99":418681.71,"sd":0.18257418583505536,"size":8192,"e_tot":0.015979226047204385,"heap":736.0,"stack":213936.0}]}}},{"id":"LIBOQS_MAYO_2","name":"MAYO-2","fam":"multivariada","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"Onramp NIST, 3ª rodada","sig":186,"pk":4912,"sk":24,"sizes_nominal":false,"run":"20260912_151758","run_label":"Exploratório — fase 1","p_med":137.57657632814855,"p_liq":50.884458681089725,"idle":86.69211764705882,"ops":{"KeyGen":{"n":30,"mean":255705.8,"med":255705.0,"min":255705,"max":255729,"p95":255705.0,"p99":255722.04,"sd":4.381780460041329,"heap":5764.0,"stack":117952.0,"heap_max":5764,"stack_max":117952,"e_tot":0.009771980142013968,"e_liq":0.00361429200405972,"sizes":[]},"Sign":{"n":1900,"mean":376505.4611111111,"med":342818.0,"min":339977,"max":510512,"p95":510499.0,"p99":510499.0,"sd":40958.258479818505,"heap":736.0,"stack":118912.0,"heap_max":736,"stack_max":118912,"e_tot":0.014388425641254874,"e_liq":0.0053217434941980465,"sizes":[{"n":100,"mean":339986.17,"med":339986.0,"min":339986,"max":339997,"p95":339986.0,"p99":339991.06,"sd":1.206505932706742,"size":32,"e_tot":0.012992814796533301,"heap":736.0,"stack":118912.0},{"n":100,"mean":339977.27,"med":339977.0,"min":339977,"max":339991,"p95":339977.0,"p99":339989.02,"sd":1.8359760567088235,"size":64,"e_tot":0.012992474676664046,"heap":736.0,"stack":118912.0},{"n":100,"mean":340011.22,"med":340011.0,"min":340011,"max":340023,"p95":340011.0,"p99":340021.02,"sd":1.554270753684047,"size":128,"e_tot":0.012993772100210249,"heap":736.0,"stack":118912.0},{"n":100,"mean":342820.28,"med":342820.0,"min":342820,"max":342835,"p95":342820.0,"p99":342833.02,"sd":1.9749952052109039,"size":256,"e_tot":0.013101122338404794,"heap":736.0,"stack":118912.0},{"n":100,"mean":348558.24,"med":348558.0,"min":348558,"max":348571,"p95":348558.0,"p99":348569.02,"sd":1.6944353369518446,"size":512,"e_tot":0.013320402586156976,"heap":736.0,"stack":118912.0},{"n":100,"mean":359694.2,"med":359694.0,"min":359694,"max":359705,"p95":359694.0,"p99":359703.02,"sd":1.4142135623730951,"size":1024,"e_tot":0.013745971266970093,"heap":736.0,"stack":118912.0},{"n":100,"mean":382625.29,"med":382625.0,"min":382625,"max":382641,"p95":382625.0,"p99":382638.03,"sd":2.051336100686525,"size":2048,"e_tot":0.014622299281879159,"heap":736.0,"stack":118912.0},{"n":100,"mean":424377.24,"med":424377.0,"min":424377,"max":424390,"p95":424377.0,"p99":424388.02,"sd":1.6944353369518446,"size":4096,"e_tot":0.016217879930774726,"heap":736.0,"stack":118912.0},{"n":100,"mean":510499.24,"med":510499.0,"min":510499,"max":510512,"p95":510499.0,"p99":510510.02,"sd":1.6944353369518446,"size":8192,"e_tot":0.01950909379370051,"heap":736.0,"stack":118912.0}],"tail":{"n":1000,"mean":342818.013,"med":342818.0,"min":342818,"max":342831,"p95":342818.0,"p99":342818.0,"sd":0.41109609582188933,"e_tot":0.013101035703377423}},"Verify":{"n":270,"mean":188249.75185185185,"med":160310.0,"min":151720,"max":322245,"p95":322243.0,"p99":322243.0,"sd":54344.66471271536,"heap":736.0,"stack":283896.8888888889,"heap_max":736,"stack_max":283904,"e_tot":0.0071940989873336995,"e_liq":0.002660829644397486,"sizes":[{"n":30,"mean":151727.16666666666,"med":151727.0,"min":151727,"max":151732,"p95":151727.0,"p99":151730.55,"sd":0.9128709291752769,"size":32,"e_tot":0.0057983622572139945,"heap":736.0,"stack":283904.0},{"n":30,"mean":151720.06666666668,"med":151720.0,"min":151720,"max":151722,"p95":151720.0,"p99":151721.42,"sd":0.3651483716701107,"size":64,"e_tot":0.005798090925632903,"heap":736.0,"stack":283904.0},{"n":30,"mean":151753.1,"med":151753.0,"min":151753,"max":151756,"p95":151753.0,"p99":151755.13,"sd":0.5477225575051661,"size":128,"e_tot":0.005799353318106434,"heap":736.0,"stack":283904.0},{"n":30,"mean":154564.06666666668,"med":154564.0,"min":154564,"max":154566,"p95":154564.0,"p99":154565.42,"sd":0.3651483716701107,"size":256,"e_tot":0.0059067764209321414,"heap":736.0,"stack":283872.0},{"n":30,"mean":160310.1,"med":160310.0,"min":160310,"max":160313,"p95":160310.0,"p99":160312.13,"sd":0.5477225575051661,"size":512,"e_tot":0.006126365196895313,"heap":736.0,"stack":283904.0},{"n":30,"mean":171440.06666666668,"med":171440.0,"min":171440,"max":171442,"p95":171440.0,"p99":171441.42,"sd":0.3651483716701107,"size":1024,"e_tot":0.006551704838185984,"heap":736.0,"stack":283904.0},{"n":30,"mean":194368.06666666668,"med":194368.0,"min":194368,"max":194370,"p95":194368.0,"p99":194369.42,"sd":0.3651483716701107,"size":2048,"e_tot":0.007427914766533704,"heap":736.0,"stack":283904.0},{"n":30,"mean":236122.06666666668,"med":236122.0,"min":236122,"max":236124,"p95":236122.0,"p99":236123.42,"sd":0.3651483716701107,"size":4096,"e_tot":0.009023573757646347,"heap":736.0,"stack":283872.0},{"n":30,"mean":322243.06666666665,"med":322243.0,"min":322243,"max":322245,"p95":322243.0,"p99":322244.42,"sd":0.3651483716701107,"size":8192,"e_tot":0.012314749404856478,"heap":736.0,"stack":283904.0}]}}},{"id":"LIBOQS_SNOVA_24_5_4","name":"SNOVA-24-5-4","fam":"multivariada","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"Onramp NIST, 3ª rodada","sig":248,"pk":1016,"sk":48,"sizes_nominal":false,"run":"20260912_174847","run_label":"Exploratório — fase 2","p_med":135.6406995823721,"p_liq":48.482052523548575,"idle":87.15864705882352,"ops":{"KeyGen":{"n":30,"mean":729771.7666666667,"med":729770.5,"min":729742,"max":729821,"p95":729807.95,"p99":729821.0,"sd":18.35790411997407,"heap":1892.0,"stack":176192.0,"heap_max":1892,"stack_max":176192,"e_tot":0.027496320268369526,"e_liq":0.00982800920048227,"sizes":[]},"Sign":{"n":1900,"mean":2161486.046666667,"med":2030787.0,"min":2027935,"max":4847437,"p95":3439116.0,"p99":3478922.0,"sd":370424.76830834465,"heap":736.0,"stack":269187.2805263158,"heap_max":736,"stack_max":269280,"e_tot":0.08144041097427847,"e_liq":0.029109244456502977,"sizes":[{"n":100,"mean":2168780.87,"med":2027948.0,"min":2027948,"max":4844605,"p95":3436276.0,"p99":3450359.290000007,"sd":469442.7060609972,"size":32,"e_tot":0.08171526512435155,"heap":736.0,"stack":269232.0},{"n":100,"mean":2098351.63,"med":2027935.0,"min":2027935,"max":3436264,"p95":2098360.949999996,"p99":3436264.0,"sd":308484.44590740895,"size":64,"e_tot":0.07906163418416966,"heap":736.0,"stack":269232.0},{"n":100,"mean":2196964.68,"med":2027965.0,"min":2027965,"max":3436303,"p95":3436294.0,"p99":3436294.09,"sd":459958.52945481945,"size":128,"e_tot":0.0827771739313784,"heap":736.0,"stack":269232.0},{"n":100,"mean":2115288.95,"med":2030789.0,"min":2030789,"max":3439128,"p95":3439118.0,"p99":3439118.1,"sd":336144.92192779883,"size":256,"e_tot":0.0796997980546837,"heap":736.0,"stack":269156.8},{"n":100,"mean":2135111.17,"med":2036528.0,"min":2036528,"max":3444856,"p95":3444856.0,"p99":3444856.0,"sd":361140.87109267607,"size":512,"e_tot":0.08044665910692694,"heap":736.0,"stack":269232.0},{"n":100,"mean":2103984.37,"med":2047651.0,"min":2047651,"max":3455990,"p95":2047651.55,"p99":3455980.1,"sd":277365.77604182885,"size":1024,"e_tot":0.07927386440477123,"heap":736.0,"stack":269232.0},{"n":100,"mean":2197344.61,"med":2070595.0,"min":2070595,"max":3478931,"p95":3478922.0,"p99":3478922.09,"sd":405068.1877613952,"size":2048,"e_tot":0.08279148892332071,"heap":736.0,"stack":269159.18},{"n":100,"mean":2140511.84,"med":2112345.0,"min":2112345,"max":3520675,"p95":2112345.0,"p99":3520675.0,"sd":198159.45243976294,"size":4096,"e_tot":0.0806501454005418,"heap":736.0,"stack":269280.0},{"n":100,"mean":2297036.3,"med":2198453.0,"min":2198453,"max":3606783,"p95":3606783.0,"p99":3606783.0,"sd":361141.38671452616,"size":8192,"e_tot":0.08654766963836208,"heap":736.0,"stack":269232.0}],"tail":{"n":1000,"mean":2125145.022,"med":2030787.0,"min":2030787,"max":4847437,"p95":3439116.0,"p99":3439116.0,"sd":374153.2667284773,"e_tot":0.08007115486057653}},"Verify":{"n":270,"mean":2195784.851851852,"med":2167841.0,"min":2159257,"max":2329779,"p95":2329776.0,"p99":2329776.0,"sd":54343.85250562102,"heap":736.0,"stack":242172.44444444444,"heap_max":736,"stack_max":242272,"e_tot":0.08273272039932236,"e_liq":0.029571154588303842,"sizes":[{"n":30,"mean":2159266.066666667,"med":2159266.0,"min":2159266,"max":2159268,"p95":2159266.0,"p99":2159267.42,"sd":0.3651483716701107,"size":32,"e_tot":0.08135676662976211,"heap":736.0,"stack":242144.0},{"n":30,"mean":2159257.066666667,"med":2159257.0,"min":2159257,"max":2159259,"p95":2159257.0,"p99":2159258.42,"sd":0.3651483716701107,"size":64,"e_tot":0.08135642752801316,"heap":736.0,"stack":242144.0},{"n":30,"mean":2159288.066666667,"med":2159288.0,"min":2159288,"max":2159290,"p95":2159288.0,"p99":2159289.42,"sd":0.3651483716701107,"size":128,"e_tot":0.08135759554514845,"heap":736.0,"stack":242144.0},{"n":30,"mean":2162099.066666667,"med":2162099.0,"min":2162099,"max":2162101,"p95":2162099.0,"p99":2162100.42,"sd":0.3651483716701107,"size":256,"e_tot":0.08146350832473902,"heap":736.0,"stack":242272.0},{"n":30,"mean":2167841.066666667,"med":2167841.0,"min":2167841,"max":2167843,"p95":2167841.0,"p99":2167842.42,"sd":0.3651483716701107,"size":512,"e_tot":0.08167985524057289,"heap":736.0,"stack":242144.0},{"n":30,"mean":2178973.1,"med":2178973.0,"min":2178973,"max":2178976,"p95":2178973.0,"p99":2178975.13,"sd":0.5477225575051661,"size":1024,"e_tot":0.08209928768199168,"heap":736.0,"stack":242144.0},{"n":30,"mean":2201908.033333333,"med":2201908.0,"min":2201908,"max":2201909,"p95":2201908.0,"p99":2201908.71,"sd":0.18257418583505536,"size":2048,"e_tot":0.08296342946038289,"heap":736.0,"stack":242144.0},{"n":30,"mean":2243655.1,"med":2243655.0,"min":2243655,"max":2243658,"p95":2243655.0,"p99":2243657.13,"sd":0.5477225575051661,"size":4096,"e_tot":0.08453637427376585,"heap":736.0,"stack":242272.0},{"n":30,"mean":2329776.1,"med":2329776.0,"min":2329776,"max":2329779,"p95":2329776.0,"p99":2329778.13,"sd":0.5477225575051661,"size":8192,"e_tot":0.08778123890952515,"heap":736.0,"stack":242144.0}]}}},{"id":"LIBOQS_SNOVA_25_8_3","name":"SNOVA-25-8-3","fam":"multivariada","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"Onramp NIST, 3ª rodada","sig":165,"pk":2320,"sk":48,"sizes_nominal":false,"run":"20260912_174847","run_label":"Exploratório — fase 2","p_med":134.82583690031672,"p_liq":47.6671898414932,"idle":87.15864705882352,"ops":{"KeyGen":{"n":30,"mean":1009196.3333333334,"med":1009195.0,"min":1009195,"max":1009235,"p95":1009195.0,"p99":1009223.4,"sd":7.302967433402215,"heap":3196.0,"stack":194080.0,"heap_max":3196,"stack_max":194080,"e_tot":0.03779603895511047,"e_liq":0.013362653668983015,"sizes":[]},"Sign":{"n":1900,"mean":1661224.541111111,"med":1566453.0,"min":1563608,"max":3906293,"p95":2340780.0,"p99":2422338.0,"sd":225701.4844241239,"heap":736.0,"stack":197168.0,"heap_max":736,"stack_max":197168,"e_tot":0.06221555250962503,"e_liq":0.021996084880691873,"sizes":[{"n":100,"mean":1633308.21,"med":1563619.0,"min":1563619,"max":2337942,"p95":2337942.0,"p99":2337942.0,"sd":222713.44038006585,"size":32,"e_tot":0.06117004064705785,"heap":736.0,"stack":197168.0},{"n":100,"mean":1633299.17,"med":1563610.0,"min":1563608,"max":2337933,"p95":2337933.0,"p99":2337933.0,"sd":222713.4530292302,"size":64,"e_tot":0.061169702084400736,"heap":736.0,"stack":197168.0},{"n":100,"mean":1579127.68,"med":1563641.0,"min":1563639,"max":2337963,"p95":1563642.0,"p99":2337963.0,"sd":108951.1703225075,"size":128,"e_tot":0.059140891952348756,"heap":736.0,"stack":197168.0},{"n":100,"mean":1628401.36,"med":1566455.0,"min":1566455,"max":3115101,"p95":2340782.0,"p99":2348525.190000004,"sd":238091.38173426545,"size":256,"e_tot":0.06098627115878164,"heap":736.0,"stack":197168.0},{"n":100,"mean":1680606.33,"med":1572201.0,"min":1572201,"max":3120849,"p95":2346522.0,"p99":3120849.0,"sd":311678.087772296,"size":512,"e_tot":0.06294143192839441,"heap":736.0,"stack":197168.0},{"n":100,"mean":1660756.5,"med":1583324.0,"min":1583324,"max":3906293,"p95":2357645.0,"p99":3139715.210000004,"sd":320869.73745196813,"size":1024,"e_tot":0.06219802361115023,"heap":736.0,"stack":197168.0},{"n":100,"mean":1644978.63,"med":1606262.0,"min":1606262,"max":2380589,"p95":1644993.5499999977,"p99":2380589.0,"sd":169610.77757795667,"size":2048,"e_tot":0.06160711679802401,"heap":736.0,"stack":197168.0},{"n":100,"mean":1694470.88,"med":1648011.0,"min":1648011,"max":2422338,"p95":2422338.0,"p99":2422338.0,"sd":184818.82400500093,"size":4096,"e_tot":0.06346068180533782,"heap":736.0,"stack":197168.0},{"n":100,"mean":1796072.11,"med":1734126.0,"min":1734125,"max":2508449,"p95":2508449.0,"p99":2508449.0,"sd":211126.77058754332,"size":8192,"e_tot":0.06726581260112992,"heap":736.0,"stack":197168.0}],"tail":{"n":1000,"mean":1618332.883,"med":1566453.0,"min":1566453,"max":3889430,"p95":2340780.0,"p99":2340780.0,"sd":214290.53788112226,"e_tot":0.060609190370493705}},"Verify":{"n":270,"mean":1019291.3037037036,"med":991354.0,"min":982764,"max":1153284,"p95":1153281.0,"p99":1153281.0,"sd":54343.438714189644,"heap":736.0,"stack":128172.44444444444,"heap_max":736,"stack_max":128272,"e_tot":0.03817411196307408,"e_liq":0.013496320021507647,"sizes":[{"n":30,"mean":982774.0333333333,"med":982774.0,"min":982774,"max":982775,"p95":982774.0,"p99":982774.71,"sd":0.18257418583505536,"size":32,"e_tot":0.03680648098001845,"heap":736.0,"stack":128144.0},{"n":30,"mean":982764.0666666667,"med":982764.0,"min":982764,"max":982766,"p95":982764.0,"p99":982765.42,"sd":0.3651483716701107,"size":64,"e_tot":0.03680610771219222,"heap":736.0,"stack":128144.0},{"n":30,"mean":982793.1,"med":982793.0,"min":982793,"max":982796,"p95":982793.0,"p99":982795.13,"sd":0.5477225575051661,"size":128,"e_tot":0.03680719505759907,"heap":736.0,"stack":128144.0},{"n":30,"mean":985603.1,"med":985603.0,"min":985603,"max":985606,"p95":985603.0,"p99":985605.13,"sd":0.5477225575051661,"size":256,"e_tot":0.036912434113624035,"heap":736.0,"stack":128272.0},{"n":30,"mean":991354.0666666667,"med":991354.0,"min":991354,"max":991356,"p95":991354.0,"p99":991355.42,"sd":0.3651483716701107,"size":512,"e_tot":0.037127817139684924,"heap":736.0,"stack":128144.0},{"n":30,"mean":1002478.1,"med":1002478.0,"min":1002478,"max":1002481,"p95":1002478.0,"p99":1002480.13,"sd":0.5477225575051661,"size":1024,"e_tot":0.037544430224094275,"heap":736.0,"stack":128144.0},{"n":30,"mean":1025410.1,"med":1025410.0,"min":1025410,"max":1025413,"p95":1025410.0,"p99":1025412.13,"sd":0.5477225575051661,"size":2048,"e_tot":0.03840327080514929,"heap":736.0,"stack":128272.0},{"n":30,"mean":1067164.0666666667,"med":1067164.0,"min":1067164,"max":1067166,"p95":1067164.0,"p99":1067165.42,"sd":0.3651483716701107,"size":4096,"e_tot":0.03996702455507742,"heap":736.0,"stack":128144.0},{"n":30,"mean":1153281.1,"med":1153281.0,"min":1153281,"max":1153284,"p95":1153281.0,"p99":1153283.13,"sd":0.5477225575051661,"size":8192,"e_tot":0.04319224708022718,"heap":736.0,"stack":128144.0}]}}},{"id":"WOLFSSL_LMS_L1_H10_W4","name":"LMS H10 W4","fam":"hash-estado","lib":"wolfSSL","lvl":5,"lvl_approx":true,"sec":null,"std":"SP 800-208 (SHA-256/256)","sig":2512,"pk":60,"sk":null,"sizes_nominal":true,"run":"20260912_174847","run_label":"Exploratório — fase 2","p_med":136.20884815973776,"p_liq":49.05020110091424,"idle":87.15864705882352,"ops":{"KeyGen":{"n":5,"mean":80372399.0,"med":80372252,"min":80372252,"max":80372986,"p95":80372839.4,"p99":80372956.68,"sd":328.14326139660403,"heap":4272.0,"stack":596.0,"heap_max":4272,"stack_max":596,"e_tot":3.0409533032291276,"e_liq":1.0950784260869217,"sizes":[]},"Sign":{"n":270,"mean":154427.6888888889,"med":42434.5,"min":33857,"max":5071802,"p95":52787.64999999999,"p99":5061997.32,"sd":675713.9471881532,"heap":1100.0,"stack":528.7407407407408,"heap_max":1236,"stack_max":576,"e_tot":0.005842893785423857,"e_liq":0.0021040858876526162,"sizes":[{"n":30,"mean":41312.4,"med":41275.0,"min":37032,"max":47730,"p95":46722.049999999996,"p99":47561.8,"sd":2869.0501804484065,"size":32,"e_tot":0.0015630873385317637,"heap":1100.0,"stack":501.46666666666664},{"n":30,"mean":124202.13333333333,"med":40269.0,"min":33857,"max":2552320,"p95":46070.899999999994,"p99":1825640.6100000022,"sd":458608.2451887287,"size":64,"e_tot":0.004699285977865417,"heap":1100.0,"stack":502.53333333333336},{"n":30,"mean":207763.36666666667,"med":40290.0,"min":34988,"max":5060549,"p95":45733.549999999996,"p99":3606367.4900000044,"sd":916550.5569556371,"size":128,"e_tot":0.007860891350959978,"heap":1100.0,"stack":533.8666666666667},{"n":30,"mean":124822.23333333334,"med":41401.0,"min":35092,"max":2553596,"p95":46244.65,"p99":1826482.770000002,"sd":458731.19857769634,"size":256,"e_tot":0.004722747951960932,"heap":1100.0,"stack":533.8666666666667},{"n":30,"mean":209025.56666666668,"med":41781.5,"min":35422,"max":5065221,"p95":46017.0,"p99":3609651.8400000045,"sd":917193.9222669094,"size":512,"e_tot":0.00790864768655643,"heap":1100.0,"stack":533.4666666666667},{"n":30,"mean":124978.23333333334,"med":41519.5,"min":35999,"max":2556579,"p95":45305.15,"p99":1828376.5300000021,"sd":459262.55667392246,"size":1024,"e_tot":0.004728650335381188,"heap":1100.0,"stack":534.6666666666666},{"n":30,"mean":211451.33333333334,"med":44157.5,"min":38238,"max":5066977,"p95":51393.19999999998,"p99":3613178.5800000043,"sd":917067.3778451325,"size":2048,"e_tot":0.008000428487548361,"heap":1100.0,"stack":541.8666666666667},{"n":30,"mean":128633.2,"med":45490.5,"min":41220,"max":2557930,"p95":47873.25,"p99":1830033.770000002,"sd":458825.55692440795,"size":4096,"e_tot":0.004866938890861439,"heap":1100.0,"stack":534.2666666666667},{"n":30,"mean":217660.73333333334,"med":50635.5,"min":44118,"max":5071802,"p95":54296.299999999996,"p99":3616877.5100000044,"sd":916804.4012862599,"size":8192,"e_tot":0.008235366049149213,"heap":1100.0,"stack":542.6666666666666}]},"Verify":{"n":270,"mean":43018.085185185184,"med":43505.0,"min":38711,"max":49519,"p95":49510.0,"p99":49512.0,"sd":3242.7990130153244,"heap":868.0,"stack":462.22222222222223,"heap_max":868,"stack_max":480,"e_tot":0.0016276232869754314,"e_liq":0.0005861238136971091,"sizes":[{"n":30,"mean":43505.13333333333,"med":43505.0,"min":43505,"max":43509,"p95":43505.0,"p99":43507.84,"sd":0.7302967433402214,"size":32,"e_tot":0.0016460511389914294,"heap":868.0,"stack":436.0},{"n":30,"mean":41388.0,"med":41388.0,"min":41388,"max":41388,"p95":41388.0,"p99":41388.0,"sd":0.0,"size":64,"e_tot":0.0015659477243431185,"heap":868.0,"stack":436.0},{"n":30,"mean":40402.0,"med":40402.0,"min":40402,"max":40402,"p95":40402.0,"p99":40402.0,"sd":0.0,"size":128,"e_tot":0.0015286416342638123,"heap":868.0,"stack":468.0},{"n":30,"mean":39488.0,"med":39488.0,"min":39488,"max":39488,"p95":39488.0,"p99":39488.0,"sd":0.0,"size":256,"e_tot":0.0014940597211477013,"heap":868.0,"stack":468.0},{"n":30,"mean":38711.0,"med":38711.0,"min":38711,"max":38711,"p95":38711.0,"p99":38711.0,"sd":0.0,"size":512,"e_tot":0.0014646613114198913,"heap":868.0,"stack":468.0},{"n":30,"mean":44589.0,"med":44589.0,"min":44589,"max":44589,"p95":44589.0,"p99":44589.0,"sd":0.0,"size":1024,"e_tot":0.0016870600918318184,"heap":868.0,"stack":468.0},{"n":30,"mean":43627.13333333333,"med":43627.0,"min":43627,"max":43629,"p95":43628.1,"p99":43629.0,"sd":0.5074162634049248,"size":2048,"e_tot":0.001650667105512398,"heap":868.0,"stack":480.0},{"n":30,"mean":45941.86666666667,"med":45941.5,"min":45940,"max":45954,"p95":45943.0,"p99":45950.81,"sd":2.738402924098761,"size":4096,"e_tot":0.0017382468724930328,"heap":868.0,"stack":468.0},{"n":30,"mean":49510.63333333333,"med":49510.0,"min":49509,"max":49519,"p95":49512.0,"p99":49516.97,"sd":2.0254132542705237,"size":8192,"e_tot":0.0018732739827756807,"heap":868.0,"stack":468.0}]}}},{"id":"WOLFSSL_XMSS_SHA2_10_256","name":"XMSS-SHA2_10_256","fam":"hash-estado","lib":"wolfSSL","lvl":5,"lvl_approx":true,"sec":null,"std":"SP 800-208 (SHA-256/256)","sig":2500,"pk":68,"sk":null,"sizes_nominal":true,"run":"20260912_174847","run_label":"Exploratório — fase 2","p_med":135.8246636245111,"p_liq":48.66601656568757,"idle":87.15864705882352,"ops":{"KeyGen":{"n":5,"mean":345694374.6,"med":345694245,"min":345694245,"max":345694861,"p95":345694744.2,"p99":345694837.64,"sd":272.2587005037672,"heap":14248.0,"stack":640.0,"heap_max":14248,"stack_max":640,"e_tot":13.042728374147424,"e_liq":4.673213378041279,"sizes":[]},"Sign":{"n":270,"mean":1387111.9851851852,"med":1833415.5,"min":479140,"max":2213353,"p95":2197487.1,"p99":2205380.1,"sd":689516.5151489662,"heap":11164.0,"stack":722.5555555555555,"heap_max":11164,"stack_max":752,"e_tot":0.052334449665918215,"e_liq":0.018751448569301665,"sizes":[{"n":30,"mean":879849.5,"med":508021.5,"min":479514,"max":2188124,"p95":1849129.55,"p99":2090416.0400000003,"sd":543088.4619514038,"size":32,"e_tot":0.03319590621602618,"heap":11164.0,"stack":710.4},{"n":30,"mean":1219486.5666666667,"med":1163084.5,"min":492502,"max":2196671,"p95":2189575.6,"p99":2195927.73,"sd":666035.8549544789,"size":64,"e_tot":0.046010097975586084,"heap":11164.0,"stack":720.0},{"n":30,"mean":1556667.3333333333,"med":1851414.0,"min":479140,"max":2201414,"p95":2192703.65,"p99":2199611.36,"sd":674820.1536648337,"size":128,"e_tot":0.058731615812573516,"heap":11164.0,"stack":726.4},{"n":30,"mean":1198092.3333333333,"med":1163375.5,"min":483667,"max":2197318,"p95":2184858.2,"p99":2193867.0,"sd":681074.587100735,"size":256,"e_tot":0.04520291337947378,"heap":11164.0,"stack":716.8},{"n":30,"mean":1703086.8666666667,"med":1852382.5,"min":492997,"max":2199061,"p95":2194418.9,"p99":2198085.15,"sd":601961.2303160127,"size":512,"e_tot":0.06425588910786739,"heap":11164.0,"stack":730.7},{"n":30,"mean":1772872.2,"med":1854845.0,"min":502396,"max":2213353,"p95":2204520.55,"p99":2210896.12,"sd":544514.5471202893,"size":1024,"e_tot":0.06688882505951303,"heap":11164.0,"stack":731.7333333333333},{"n":30,"mean":1546675.6666666667,"med":1847030.0,"min":498793,"max":2203416,"p95":2197176.45,"p99":2202188.43,"sd":686523.2391836386,"size":2048,"e_tot":0.05835463948922679,"heap":11164.0,"stack":725.3666666666667},{"n":30,"mean":1121987.1,"med":1006253.5,"min":479937,"max":2207459,"p95":2187349.9499999997,"p99":2204580.46,"sd":650959.199152554,"size":4096,"e_tot":0.04233153345792797,"heap":11164.0,"stack":716.8},{"n":30,"mean":1485290.3,"med":1846889.5,"min":502076,"max":2206491,"p95":2201394.15,"p99":2205536.61,"sd":685664.4332190467,"size":8192,"e_tot":0.05603862649506921,"heap":11164.0,"stack":724.8}]},"Verify":{"n":270,"mean":195550.38518518518,"med":192668.0,"min":179601,"max":210694,"p95":210693.0,"p99":210693.0,"sd":10464.242189926854,"heap":11112.0,"stack":543.8518518518518,"heap_max":11112,"stack_max":624,"e_tot":0.0073779348026170415,"e_liq":0.0026435161902357797,"sizes":[{"n":30,"mean":201367.13333333333,"med":201367.0,"min":201367,"max":201371,"p95":201367.0,"p99":201369.84,"sd":0.7302967433402214,"size":32,"e_tot":0.007597395319453354,"heap":11112.0,"stack":544.0},{"n":30,"mean":183909.0,"med":183909.0,"min":183909,"max":183909,"p95":183909.0,"p99":183909.0,"sd":0.0,"size":64,"e_tot":0.006938716128477836,"heap":11112.0,"stack":532.0},{"n":30,"mean":179601.0,"med":179601.0,"min":179601,"max":179601,"p95":179601.0,"p99":179601.0,"sd":0.0,"size":128,"e_tot":0.006776179281007172,"heap":11112.0,"stack":544.0},{"n":30,"mean":192668.0,"med":192668.0,"min":192668,"max":192668,"p95":192668.0,"p99":192668.0,"sd":0.0,"size":256,"e_tot":0.007269185080890917,"heap":11112.0,"stack":544.0},{"n":30,"mean":210693.03333333333,"med":210693.0,"min":210693,"max":210694,"p95":210693.0,"p99":210693.71,"sd":0.18257418583505536,"size":512,"e_tot":0.007949252883479974,"heap":11112.0,"stack":544.0},{"n":30,"mean":189277.13333333333,"med":189277.0,"min":189277,"max":189281,"p95":189277.0,"p99":189279.84,"sd":0.7302967433402214,"size":1024,"e_tot":0.0071412508241143705,"heap":11112.0,"stack":532.0},{"n":30,"mean":190417.46666666667,"med":190418.0,"min":190412,"max":190421,"p95":190420.0,"p99":190420.71,"sd":2.2853858548934634,"size":2048,"e_tot":0.007184274543953209,"heap":11112.0,"stack":536.0},{"n":30,"mean":210252.03333333333,"med":210252.0,"min":210252,"max":210253,"p95":210252.0,"p99":210252.71,"sd":0.18257418583505536,"size":4096,"e_tot":0.007932614362185971,"heap":11112.0,"stack":532.0},{"n":30,"mean":201768.66666666666,"med":201770.0,"min":201766,"max":201776,"p95":201771.0,"p99":201774.55,"sd":2.468188409135029,"size":8192,"e_tot":0.007612544799990583,"heap":11112.0,"stack":586.6666666666666}]}}},{"id":"LIBOQS_UOV_OV_IP_PKC_SKC","name":"UOV-Ip-pkc-skc","fam":"multivariada","lib":"liboqs","lvl":1,"lvl_approx":false,"sec":null,"std":"Onramp NIST, 3ª rodada","sig":128,"pk":43576,"sk":32,"sizes_nominal":false,"run":"20260913_110109","run_label":"Exploratório — fase 3 (perfil UOV)","p_med":142.5629061946335,"p_liq":52.70096501816293,"idle":89.86194117647058,"ops":{"KeyGen":{"n":30,"mean":3216404.7,"med":3216404.0,"min":3216404,"max":3216419,"p95":3216407.3,"p99":3216416.39,"sd":2.9142929585537316,"heap":282348.0,"stack":17600.0,"heap_max":282348,"stack_max":17600,"e_tot":0.127372222647244,"e_liq":0.04708545321637635,"sizes":[]},"Sign":{"n":1900,"mean":2213221.4099999997,"med":2181175.0,"min":2175470,"max":2346055,"p95":2346024.0,"p99":2346024.0,"sd":40377.21303705649,"heap":238648.0,"stack":17584.0,"heap_max":238648,"stack_max":17584,"e_tot":0.08764535451716235,"e_liq":0.03239969558496089,"sizes":[{"n":100,"mean":2176063.1,"med":2175483.0,"min":2175483,"max":2233439,"p95":2175483.0,"p99":2176092.2600000002,"sd":5795.546715131604,"size":32,"e_tot":0.08617385544413983,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2176050.3,"med":2175470.0,"min":2175470,"max":2233424,"p95":2175470.0,"p99":2176100.0300000003,"sd":5795.325992870148,"size":64,"e_tot":0.08617334855380669,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2178374.96,"med":2178374.0,"min":2178374,"max":2178426,"p95":2178374.0,"p99":2178417.09,"sd":6.713351689662244,"size":128,"e_tot":0.08626540696644959,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2181177.7,"med":2181177.0,"min":2181177,"max":2181219,"p95":2181177.0,"p99":2181205.14,"sd":5.024183937956914,"size":256,"e_tot":0.08637639773303514,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2186935.73,"med":2186935.0,"min":2186935,"max":2186978,"p95":2186935.0,"p99":2186965.13,"sd":5.218179178544364,"size":512,"e_tot":0.08660442036935621,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2195205.78,"med":2195205.0,"min":2195205,"max":2195257,"p95":2195205.0,"p99":2195231.26,"sd":5.790239087193955,"size":1024,"e_tot":0.08693192102557146,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2218734.46,"med":2218154.0,"min":2218154,"max":2276106,"p95":2218154.0,"p99":2218785.0000000005,"sd":5795.108866635865,"size":2048,"e_tot":0.08786367574771689,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2260426.07,"med":2259846.0,"min":2259844,"max":2317792,"p95":2259846.0,"p99":2260466.0500000003,"sd":5794.540415892717,"size":4096,"e_tot":0.08951469716036502,"heap":238648.0,"stack":17584.0},{"n":100,"mean":2346024.59,"med":2346024.0,"min":2346024,"max":2346055,"p95":2346024.0,"p99":2346052.03,"sd":4.156277958058925,"size":8192,"e_tot":0.09290446765402041,"heap":238648.0,"stack":17584.0}],"tail":{"n":1000,"mean":2181348.907,"med":2181175.0,"min":2181175,"max":2239129,"p95":2181175.0,"p99":2181175.0,"sd":3171.0901186960755,"e_tot":0.0863831776684465}},"Verify":{"n":270,"mean":359017.2259259259,"med":330466.0,"min":321859,"max":492399,"p95":492397.0,"p99":492397.0,"sd":53946.87188691956,"heap":279184.0,"stack":4948.0,"heap_max":279184,"stack_max":4948,"e_tot":0.01421737197275981,"e_liq":0.005255709517900033,"sizes":[{"n":30,"mean":321869.1666666667,"med":321869.0,"min":321869,"max":321874,"p95":321869.0,"p99":321872.55,"sd":0.9128709291752769,"size":32,"e_tot":0.012746278837345795,"heap":279184.0,"stack":4948.0},{"n":30,"mean":321859.13333333336,"med":321859.0,"min":321859,"max":321863,"p95":321859.0,"p99":321861.84,"sd":0.7302967433402214,"size":64,"e_tot":0.012745881509246125,"heap":279184.0,"stack":4948.0},{"n":30,"mean":324726.13333333336,"med":324726.0,"min":324726,"max":324730,"p95":324726.0,"p99":324728.84,"sd":0.7302967433402214,"size":128,"e_tot":0.012859417023707237,"heap":279184.0,"stack":4948.0},{"n":30,"mean":327527.13333333336,"med":327527.0,"min":327527,"max":327531,"p95":327527.0,"p99":327529.84,"sd":0.7302967433402214,"size":256,"e_tot":0.012970338884888119,"heap":279184.0,"stack":4948.0},{"n":30,"mean":330466.06666666665,"med":330466.0,"min":330466,"max":330468,"p95":330466.0,"p99":330467.42,"sd":0.3651483716701107,"size":512,"e_tot":0.013086723017419307,"heap":279184.0,"stack":4948.0},{"n":30,"mean":341575.1,"med":341575.0,"min":341575,"max":341578,"p95":341575.0,"p99":341577.13,"sd":0.5477225575051661,"size":1024,"e_tot":0.013526649705478488,"heap":279184.0,"stack":4948.0},{"n":30,"mean":364524.1,"med":364524.0,"min":364524,"max":364527,"p95":364524.0,"p99":364526.13,"sd":0.5477225575051661,"size":2048,"e_tot":0.014435448631662,"heap":279184.0,"stack":4948.0},{"n":30,"mean":406211.13333333336,"med":406211.0,"min":406211,"max":406215,"p95":406211.0,"p99":406213.84,"sd":0.7302967433402214,"size":4096,"e_tot":0.016086288804615493,"heap":279184.0,"stack":4948.0},{"n":30,"mean":492397.06666666665,"med":492397.0,"min":492397,"max":492399,"p95":492397.0,"p99":492398.42,"sd":0.3651483716701107,"size":8192,"e_tot":0.019499321340475752,"heap":279184.0,"stack":4948.0}]}}}],"repro":{"LIBOQS_SPHINCS_SHA2_128F":{"run":"20260912_151758","sign_mean":5624769.637037037}},"runs":[{"ts":"20260623_124610","label":"Baseline clássico (N=10 uniforme)"},{"ts":"20260624_085939","label":"Tese — PQC curado (N estratificado)"},{"ts":"20260912_151758","label":"Exploratório — fase 1"},{"ts":"20260912_174847","label":"Exploratório — fase 2"},{"ts":"20260913_110109","label":"Exploratório — fase 3 (perfil UOV)"}]};
+const FAM = {
+  "classico":    {name:"Clássico", desc:"Referência pré-quântica (RSA, ECDSA, EdDSA). Rápidos e compactos, mas vulneráveis a um computador quântico."},
+  "reticulado":  {name:"Reticulado", desc:"ML-DSA (FIPS 204) e Falcon (FN-DSA). O Sign do ML-DSA usa amostragem por rejeição, e o KeyGen do Falcon tem cauda longa."},
+  "hash":        {name:"Hash sem estado", desc:"SPHINCS+ e SLH-DSA (FIPS 205): segurança só da função de hash, com assinaturas grandes e Sign lento."},
+  "hash-estado": {name:"Hash com estado", desc:"LMS e XMSS (SP 800-208): assinam rápido, mas a chave carrega um contador que não pode se repetir, e o KeyGen constrói a árvore inteira."},
+  "multivariada":{name:"Multivariada", desc:"Candidatas da 3ª rodada do onramp NIST (MAYO, SNOVA, UOV): assinaturas pequenas, com chaves públicas e memória de trabalho grandes."},
+};
+const OPS = {
+  Sign:   {name:"Assinatura", desc:"Tempo para assinar uma mensagem — média sobre os 9 tamanhos de 32 a 8192 B."},
+  KeyGen: {name:"Geração de chaves", desc:"Tempo para gerar um par de chaves. Não depende da mensagem."},
+  Verify: {name:"Verificação", desc:"Tempo para verificar uma assinatura válida — média sobre os 9 tamanhos de 32 a 8192 B."},
+};
+const state = {op:"Sign", unit:"mWh", e:"tot", fams:new Set(Object.keys(FAM)), sort:{key:"mean", dir:1}};
+
+const nf = (d) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+function fmtTime(us){
+  const ms = us/1000;
+  if (ms >= 10000) return nf(1).format(ms/1000)+" s";
+  if (ms >= 1000) return nf(2).format(ms/1000)+" s";
+  if (ms >= 100) return nf(1).format(ms)+" ms";
+  return nf(2).format(ms)+" ms";
+}
+function fmtE(mwh){
+  if (mwh == null) return "—";
+  const v = state.unit === "mJ" ? mwh*3600 : mwh;
+  const a = Math.abs(v);
+  const d = a >= 100 ? 1 : a >= 1 ? 3 : a >= 0.01 ? 4 : 5;
+  return nf(d).format(v);
+}
+const fmtB = (b) => b == null ? "—" : new Intl.NumberFormat("pt-BR").format(b);
+const fmtKB = (b) => b == null ? "—" : b >= 1024 ? nf(1).format(b/1024)+" KB" : Math.round(b)+" B";
+const lvlHTML = (a) => a.lvl == null ? `<span class="lvl q" title="${a.sec}">Clássico</span>` : `<span class="lvl" title="Categoria NIST">${a.lvl_approx ? "≈" : ""}${a.lvl}</span>`;
+const sw = (fam) => `<i class="sw" style="background:var(--f-${fam})"></i>`;
+const eOf = (o) => state.e === "tot" ? o.e_tot : o.e_liq;
+
+function highlights(){
+  const by = (id) => DATA.algos.find(a => a.id === id);
+  const pqSign = DATA.algos.filter(a => a.fam !== "classico" && a.fam !== "hash-estado").sort((x,y) => x.ops.Sign.mean - y.ops.Sign.mean);
+  const lms = by("WOLFSSL_LMS_L1_H10_W4").ops.Sign, x = by("WOLFSSL_XMSS_SHA2_10_256").ops.KeyGen;
+  const s128s = by("LIBOQS_SPHINCS_SHA2_128S").ops.Sign;
+  const items = [
+    [fmtTime(pqSign[0].ops.Sign.mean), `Sign pós-quântico sem estado mais rápido na média: <b>${pqSign[0].name}</b>, com assinatura de ${pqSign[0].sig} B.`],
+    [fmtTime(lms.max), `Pior Sign do <b>LMS</b>, contra ${fmtTime(lms.med)} de mediana — ${Math.round(lms.max/lms.med)}× mais lento pela travessia da árvore de Merkle.`],
+    [fmtTime(s128s.mean), `Por assinatura no <b>SPHINCS+-SHA2-128s</b>: o preço da assinatura menor (7856 B) na família sem estado.`],
+    [fmtTime(x.mean), `Para gerar uma chave <b>XMSS</b> de 1024 assinaturas, contra ${fmtTime(by("LIBOQS_ML_DSA_44").ops.KeyGen.mean)} no ML-DSA-44.`],
+  ];
+  document.getElementById("highlights").innerHTML = items.map(([v,t]) => `<div><span class="v num" style="font-size:1.55rem">${v}</span><p>${t}</p></div>`).join("");
+}
+
+function chips(){
+  const el = document.getElementById("fam-chips");
+  el.innerHTML = Object.entries(FAM).map(([k,f]) => `<button type="button" class="chip" id="fam-${k}" data-fam="${k}" aria-pressed="true">${sw(k)}${f.name}</button>`).join("");
+  el.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-fam]"); if (!b) return;
+    const k = b.dataset.fam;
+    if (state.fams.has(k)) { if (state.fams.size > 1) state.fams.delete(k); } else state.fams.add(k);
+    renderCmp();
+  });
+}
+
+function rowsFor(op){
+  return DATA.algos.filter(a => state.fams.has(a.fam) && a.ops[op]).map(a => {
+    const o = a.ops[op];
+    return {a, o, name:a.name, lib:a.lib, lvl:a.lvl ?? -1, n:o.n, mean:o.mean, min:o.min, max:o.max, p99:o.p99,
+            sig:a.sig, pk:a.pk, sk:a.sk ?? -1, energy:eOf(o) ?? -1, heap:o.heap_max, stack:o.stack_max};
+  });
+}
+
+function columns(op){
+  const base = [
+    {k:"name", t:"Algoritmo", l:true}, {k:"lvl", t:"Nível³"}, {k:"n", t:"N"},
+    {k:"mean", t:"Média¹"}, {k:"min", t:"Melhor caso"}, {k:"max", t:"Pior caso"}, {k:"p99", t:"p99"},
+  ];
+  const sizes = op === "KeyGen" ? [{k:"pk", t:"Chave púb. (B)⁴"}, {k:"sk", t:"Chave priv. (B)⁴"}]
+              : op === "Sign" ? [{k:"sig", t:"Assinatura (B)⁴"}]
+              : [{k:"sig", t:"Assinatura (B)⁴"}, {k:"pk", t:"Chave púb. (B)⁴"}];
+  return [...base, ...sizes, {k:"energy", t:`Energia por op.² (${state.unit})`}, {k:"heap", t:"Heap máx.⁵"}, {k:"stack", t:"Stack máx.⁵"}];
+}
+
+function renderCmp(){
+  const op = state.op;
+  document.querySelectorAll("[data-op]").forEach(b => b.setAttribute("aria-pressed", b.dataset.op === op));
+  document.querySelectorAll("[data-u]").forEach(b => b.setAttribute("aria-pressed", b.dataset.u === state.unit));
+  document.querySelectorAll("[data-e]").forEach(b => b.setAttribute("aria-pressed", b.dataset.e === state.e));
+  document.querySelectorAll("[data-fam]").forEach(b => b.setAttribute("aria-pressed", state.fams.has(b.dataset.fam)));
+  document.getElementById("op-desc").textContent = OPS[op].desc;
+
+  const rows = rowsFor(op);
+  const {key, dir} = state.sort;
+  rows.sort((x,y) => (typeof x[key] === "string" ? x[key].localeCompare(y[key]) : x[key]-y[key]) * dir);
+  const cols = columns(op);
+  const t = document.getElementById("cmp-table");
+  t.querySelector("thead").innerHTML = "<tr>" + cols.map(c => {
+    const s = key === c.k ? (dir > 0 ? "ascending" : "descending") : "none";
+    return `<th class="${c.l ? "l" : ""}" aria-sort="${s}" scope="col"><button type="button" data-sort="${c.k}">${c.t}</button></th>`;
+  }).join("") + "</tr>";
+  const es = rows.map(r => r.energy).filter(v => v > 0), emax = Math.max(...es), emin = Math.min(...es);
+  t.querySelector("tbody").innerHTML = rows.map(r => {
+    const cells = cols.map(c => {
+      switch (c.k) {
+        case "name": return `<td class="l"><span class="algo">${sw(r.a.fam)}${r.name} <span class="lib">${r.lib}</span></span></td>`;
+        case "lvl": return `<td>${lvlHTML(r.a)}</td>`;
+        case "n": return `<td>${fmtB(r.n)}</td>`;
+        case "mean": return `<td><b>${fmtTime(r.mean)}</b></td>`;
+        case "min": return `<td>${fmtTime(r.min)}</td>`;
+        case "max": return `<td class="${r.max > 5*r.mean ? "worst" : ""}">${fmtTime(r.max)}</td>`;
+        case "p99": return `<td>${fmtTime(r.p99)}</td>`;
+        case "sig": case "pk": case "sk": {
+          const v = r.a[c.k];
+          return `<td class="${r.a.sizes_nominal ? "muted" : ""}" title="${r.a.sizes_nominal ? "nominal" : "medido"}">${fmtB(v)}</td>`;
+        }
+        case "energy": {
+          const w = r.energy > 0 && emax > emin ? Math.round(4 + 56 * (Math.log10(r.energy) - Math.log10(emin)) / (Math.log10(emax) - Math.log10(emin))) : 0;
+          return `<td class="bar-cell"><span class="ebar">${fmtE(eOf(r.o))}<span class="trk"><i style="width:${w}px"></i></span></span></td>`;
+        }
+        case "heap": return `<td>${fmtKB(r.heap)}</td>`;
+        case "stack": return `<td>${fmtKB(r.stack)}</td>`;
+      }
+    }).join("");
+    return `<tr>${cells}</tr>`;
+  }).join("");
+  renderChart(rows.slice().sort((x,y) => x.mean - y.mean));
+}
+
+function renderChart(rows){
+  const svg = document.getElementById("chart");
+  const W = 1100, rowH = 22, top = 26, left = 210, right = 24, bottom = 8;
+  const H = top + rows.length*rowH + bottom;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const lo = Math.pow(10, Math.floor(Math.log10(Math.min(...rows.map(r => r.min))/1000)));
+  const hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...rows.map(r => r.max))/1000)));
+  const x = (us) => left + (Math.log10(us/1000) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - left - right);
+  let g = "";
+  for (let d = lo; d <= hi + 1e-9; d *= 10) {
+    const xx = x(d*1000);
+    const lab = d >= 1000 ? `${d/1000} s` : `${d} ms`;
+    g += `<line x1="${xx}" y1="${top-6}" x2="${xx}" y2="${H-bottom}" stroke="var(--rule-soft)" stroke-width="1"/>`;
+    g += `<text x="${xx}" y="${top-12}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--ink-3)">${lab}</text>`;
+    if (d*10 <= hi) for (let k = 2; k < 10; k++) { const mx = x(d*k*1000); g += `<line x1="${mx}" y1="${top-3}" x2="${mx}" y2="${top}" stroke="var(--rule)" stroke-width="1"/>`; }
+  }
+  rows.forEach((r, i) => {
+    const y = top + i*rowH + rowH/2;
+    const c = `var(--f-${r.a.fam})`;
+    g += `<g class="rng"><title>${r.name} (${r.lib}) — média ${fmtTime(r.mean)}, melhor ${fmtTime(r.min)}, p99 ${fmtTime(r.p99)}, pior ${fmtTime(r.max)}, N = ${r.n}</title>`;
+    if (i % 2 === 0) g += `<rect x="0" y="${y-rowH/2}" width="${W}" height="${rowH}" fill="var(--ground)" opacity=".55"/>`;
+    g += `<text x="${left-12}" y="${y+4}" text-anchor="end" font-family="Source Sans 3, system-ui, sans-serif" font-size="13" fill="var(--ink)">${r.name}<tspan fill="var(--ink-3)" font-size="11"> ${r.lib}</tspan></text>`;
+    g += `<line x1="${x(r.min)}" y1="${y}" x2="${Math.max(x(r.max), x(r.min)+1)}" y2="${y}" stroke="${c}" stroke-width="4" stroke-linecap="round" opacity=".32"/>`;
+    g += `<line x1="${x(r.p99)}" y1="${y-6}" x2="${x(r.p99)}" y2="${y+6}" stroke="${c}" stroke-width="2"/>`;
+    g += `<circle cx="${x(r.mean)}" cy="${y}" r="4.5" fill="${c}" stroke="var(--panel)" stroke-width="1.5"/>`;
+    g += `</g>`;
+  });
+  svg.innerHTML = g;
+}
+
+function sizeTable(o, a, kind){
+  const head = `<tr><th class="l" scope="col">${kind === "KeyGen" ? "Bloco" : "Mensagem"}</th><th scope="col">N</th><th scope="col">Média</th><th scope="col">Mediana</th><th scope="col">Melhor</th><th scope="col">Pior</th><th scope="col">p95</th><th scope="col">p99</th><th scope="col">Desvio</th><th scope="col">Energia total (${state.unit})</th><th scope="col">Heap méd.</th><th scope="col">Stack méd.</th></tr>`;
+  const row = (label, s, cls="") => `<tr class="${cls}"><td class="l">${label}</td><td>${fmtB(s.n)}</td><td><b>${fmtTime(s.mean)}</b></td><td>${fmtTime(s.med)}</td><td>${fmtTime(s.min)}</td><td class="${s.max > 5*s.med ? "worst" : ""}">${fmtTime(s.max)}</td><td>${fmtTime(s.p95)}</td><td>${fmtTime(s.p99)}</td><td>${fmtTime(s.sd)}</td><td>${fmtE(s.e_tot)}</td><td>${s.heap != null ? fmtKB(s.heap) : "—"}</td><td>${s.stack != null ? fmtKB(s.stack) : "—"}</td></tr>`;
+  let body;
+  if (kind === "KeyGen") body = row("Par de chaves", o);
+  else {
+    body = o.sizes.map(s => row(`${fmtB(s.size)} B`, s)).join("");
+    if (o.tail) body += row("256 B · cauda", o.tail, "tail");
+  }
+  return `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+
+function renderDetail(){
+  const host = document.getElementById("families");
+  const openIds = new Set([...host.querySelectorAll("details[open]")].map(d => d.id));
+  host.innerHTML = Object.entries(FAM).map(([k,f]) => {
+    const list = DATA.algos.filter(a => a.fam === k);
+    return `<div class="fam-block"><h3>${sw(k)}${f.name} <span class="label">${list.length} ${list.length > 1 ? "variantes" : "variante"}</span></h3><p>${f.desc}</p>` +
+      list.map(a => {
+        const id = "d-" + a.id;
+        const s = a.ops.Sign, kg = a.ops.KeyGen, v = a.ops.Verify;
+        return `<details class="algo-d" id="${id}" ${openIds.has(id) ? "open" : ""}>
+          <summary>
+            <span class="algo">${a.name} <span class="lib">${a.lib}</span></span>
+            <span class="kv"><span class="label">Nível</span>${lvlHTML(a)}</span>
+            <span class="kv"><span class="label">KeyGen</span><b>${fmtTime(kg.mean)}</b></span>
+            <span class="kv hide-sm"><span class="label">Sign</span><b>${fmtTime(s.mean)}</b></span>
+            <span class="kv hide-sm"><span class="label">Verify</span><b>${fmtTime(v.mean)}</b></span>
+          </summary>
+          <div class="d-body">
+            <div class="d-meta">
+              <span>Padrão: <b>${a.std}</b></span>
+              ${a.sec ? `<span>Segurança: <b>${a.sec}</b></span>` : ""}
+              <span>Assinatura <b>${fmtB(a.sig)} B</b> · chave pública <b>${fmtB(a.pk)} B</b>${a.sk != null ? ` · privada <b>${fmtB(a.sk)} B</b>` : ""}${a.sizes_nominal ? ' <span class="muted">(nominal)</span>' : ""}</span>
+              <span>Potência média <b>${nf(1).format(a.p_med)} mW</b> · repouso ${nf(1).format(a.idle)} mW</span>
+              <span>Captura <b class="num">${a.run}</b> · ${a.run_label}</span>
+            </div>
+            <div><h4>Geração de chaves</h4>${sizeTable(kg, a, "KeyGen")}</div>
+            <div><h4>Assinatura por tamanho de mensagem</h4>${sizeTable(s, a, "Sign")}</div>
+            <div><h4>Verificação por tamanho de mensagem</h4>${sizeTable(v, a, "Verify")}</div>
+          </div>
+        </details>`;
+      }).join("") + `</div>`;
+  }).join("");
+}
+
+function init(){
+  document.getElementById("conds-runs").innerHTML = DATA.runs.map(r => `<span class="num">${r.ts}</span>`).join(" · ");
+  const rp = DATA.repro.LIBOQS_SPHINCS_SHA2_128F, tese = DATA.algos.find(a => a.id === "LIBOQS_SPHINCS_SHA2_128F");
+  if (rp && tese) {
+    const tMean = tese.ops.Sign.mean;
+    document.getElementById("repro").textContent = `(${rp.run}) deu Sign de ${fmtTime(rp.sign_mean)} contra ${fmtTime(tMean)} na captura da tese — ${nf(1).format(Math.abs(rp.sign_mean/tMean-1)*100)} % de diferença, com firmwares diferentes`;
+  }
+  const totalN = DATA.algos.reduce((s,a) => s + Object.values(a.ops).reduce((q,o) => q + o.n, 0), 0);
+  document.getElementById("footer").innerHTML = `${DATA.algos.length} esquemas · ${new Intl.NumberFormat("pt-BR").format(totalN)} medições de tempo · capturas de 23/jun a 13/set/2026 · energia pelo método de Lima (2025).`;
+  highlights(); chips();
+  document.querySelector("#cmp .seg").addEventListener("click", (e) => { const b = e.target.closest("[data-op]"); if (b) { state.op = b.dataset.op; renderCmp(); } });
+  document.querySelectorAll("[data-u]").forEach(b => b.addEventListener("click", () => { state.unit = b.dataset.u; renderCmp(); renderDetail(); }));
+  document.querySelectorAll("[data-e]").forEach(b => b.addEventListener("click", () => { state.e = b.dataset.e; renderCmp(); }));
+  document.querySelector("#cmp-table thead").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sort]"); if (!b) return;
+    const k = b.dataset.sort;
+    state.sort = {key:k, dir: state.sort.key === k ? -state.sort.dir : (k === "name" ? 1 : 1)};
+    renderCmp();
+  });
+  document.getElementById("open-all").addEventListener("click", () => document.querySelectorAll("details.algo-d").forEach(d => d.open = true));
+  document.getElementById("close-all").addEventListener("click", () => document.querySelectorAll("details.algo-d").forEach(d => d.open = false));
+  renderCmp(); renderDetail();
+}
+init();
+
+const GLOSS = [
+  {fam:"classico", name:"RSA", aka:"Rivest–Shamir–Adleman, 1977", pq:false, status:["std","FIPS 186-5"],
+   ids:["MBEDTLS_RSA_2048_SHA256"],
+   what:"Assinatura baseada na dificuldade de fatorar o produto de dois primos grandes. Assinar é exponenciar o hash da mensagem com o expoente privado módulo n; verificar usa o expoente público (65537), por isso a verificação é muito mais rápida que a assinatura.",
+   type:"Clássico · teoria dos números", base:"Fatoração de inteiros (problema RSA)",
+   std:"FIPS 186-5 e PKCS#1 (RFC 8017). O rascunho do NIST IR 8547 (2024) propõe descontinuar a segurança de 112 bits após 2030 e proibi-la após 2035.",
+   level:"Sem categoria PQ · RSA-2048 ≈ 112 bits clássicos",
+   params:"2048 = bits do módulo n; hash SHA-256; preenchimento PKCS#1 v1.5."},
+  {fam:"classico", name:"ECDSA", aka:"Elliptic Curve Digital Signature Algorithm", pq:false, status:["std","FIPS 186-5"],
+   ids:["MBEDTLS_ECDSA_P256_SHA256","WOLFSSL_LIB_ECDSA_P256_SHA256","MICROECC_LIB_ECDSA_P256_SHA256"],
+   what:"Variante em curvas elípticas do DSA. A segurança vem do logaritmo discreto no grupo de pontos da curva, o que dá chaves e assinaturas pequenas. Cada assinatura exige um nonce aleatório único: repeti-lo expõe a chave privada.",
+   type:"Clássico · curvas elípticas", base:"Logaritmo discreto em curva elíptica (ECDLP)",
+   std:"FIPS 186-5, SEC 1. Pelo rascunho do NIST IR 8547, curvas de 128 bits ficam proibidas após 2035.",
+   level:"Sem categoria PQ · P-256 ≈ 128 bits clássicos",
+   params:"P-256 = curva NIST secp256r1 de 256 bits; hash SHA-256. Medido em três bibliotecas para isolar o efeito da implementação."},
+  {fam:"classico", name:"Ed25519", aka:"EdDSA sobre Curve25519", pq:false, status:["std","FIPS 186-5"],
+   ids:["WOLFSSL_LIB_EDDSA_25519"],
+   what:"Assinatura de Schnorr sobre a curva de Edwards equivalente à Curve25519. É determinística — o nonce deriva da chave e da mensagem — e foi projetada para ter tempo constante e fórmulas completas, sem os casos especiais do ECDSA.",
+   type:"Clássico · curvas elípticas", base:"Logaritmo discreto na curva edwards25519",
+   std:"RFC 8032 (2017); incorporada ao FIPS 186-5 em 2023. Mesmo horizonte de 2035 do IR 8547.",
+   level:"Sem categoria PQ · ≈ 128 bits clássicos",
+   params:"Curva de 255 bits; hash SHA-512 interno; chave pública e privada de 32 B, assinatura de 64 B."},
+
+  {fam:"reticulado", name:"ML-DSA", aka:"Module-Lattice Digital Signature Algorithm · ex-CRYSTALS-Dilithium", pq:true, status:["std","FIPS 204"],
+   ids:["LIBOQS_ML_DSA_44","LIBOQS_ML_DSA_65","LIBOQS_ML_DSA_87"],
+   what:"Esquema Fiat–Shamir com abortos: gera um compromisso, calcula a resposta e a descarta se ela vazaria informação da chave, repetindo até aceitar. Por isso o tempo de assinatura é aleatório, com cauda longa — daí o bloco de 1000 assinaturas para estimar p95 e p99. Não usa ponto flutuante nem amostragem gaussiana.",
+   type:"Pós-quântico · reticulados modulares", base:"Module-LWE e Module-SIS",
+   std:"FIPS 204, publicado em ago/2024. É a assinatura PQ de uso geral recomendada pelo NIST e exigida pela CNSA 2.0 (em nível 5).",
+   level:"ML-DSA-44 → 2 · ML-DSA-65 → 3 · ML-DSA-87 → 5",
+   params:"O número indica o conjunto de parâmetros; cresce com o módulo, a dimensão e o nível."},
+  {fam:"reticulado", name:"Falcon", aka:"Fast-Fourier Lattice-based Compact Signatures over NTRU · FN-DSA", pq:true, status:["cand","FIPS 206 em elaboração"],
+   ids:["LIBOQS_FALCON_512","LIBOQS_FALCON_1024"],
+   what:"Hash-and-sign sobre reticulados NTRU: a assinatura é um vetor curto obtido por amostragem gaussiana com a trapdoor da chave privada (árvore LDL, calculada com a transformada rápida de Fourier). Tem as menores assinaturas e chaves públicas dentre os reticulados, mas depende de aritmética de ponto flutuante — difícil de proteger em microcontroladores. O KeyGen repete até achar uma base válida, o que explica a cauda longa medida.",
+   type:"Pós-quântico · reticulados NTRU", base:"Problema SIS em reticulados NTRU (vetor curto)",
+   std:"Selecionado pelo NIST em 2022; será padronizado como FN-DSA no FIPS 206, ainda em elaboração. A versão medida é a da submissão (liboqs).",
+   level:"Falcon-512 → 1 · Falcon-1024 → 5",
+   params:"512/1024 = grau n do anel polinomial. A assinatura tem tamanho variável; a página mostra o máximo."},
+
+  {fam:"hash", name:"SPHINCS+", aka:"Submissão à 3ª rodada, versão 3.1", pq:true, status:["cand","Pré-padrão (substituído)"],
+   ids:["LIBOQS_SPHINCS_SHA2_128F","LIBOQS_SPHINCS_SHA2_128S"],
+   what:"Assinatura sem estado construída só com funções de hash: uma hiperárvore de árvores de Merkle com assinaturas únicas (WOTS+) nas camadas e uma assinatura de poucos usos (FORS) na base. A escolha da folha é derivada da mensagem, o que dispensa guardar estado. As premissas são as mais conservadoras de todas; o custo é assinatura grande e lenta.",
+   type:"Pós-quântico · baseado em hash, sem estado", base:"Resistência a segunda pré-imagem e pseudoaleatoriedade do hash",
+   std:"Submissão de 2022 que deu origem ao SLH-DSA (FIPS 205). O padrão final mudou detalhes internos, então as duas versões não são interoperáveis; o liboqs removeu esta versão depois.",
+   level:"128f e 128s → 1",
+   params:"SHA2 = instanciado com SHA-256; 128 = nível 1; f (fast) = mais camadas, assina mais rápido com assinatura maior; s (small) = assinatura menor e assinatura ~20× mais lenta."},
+  {fam:"hash", name:"SLH-DSA", aka:"Stateless Hash-Based Digital Signature Algorithm", pq:true, status:["std","FIPS 205"],
+   ids:["LIBOQS_SLH_DSA_SHA2_128F"],
+   what:"A versão padronizada do SPHINCS+, com a mesma estrutura de hiperárvore, WOTS+ e FORS. Medido ao lado da submissão para comparar: mesmo tamanho de assinatura, mas Sign 1,8× mais rápido nesta implementação.",
+   type:"Pós-quântico · baseado em hash, sem estado", base:"Segurança das funções de hash (SHA-2/SHAKE)",
+   std:"FIPS 205, publicado em ago/2024. Alternativa conservadora ao ML-DSA caso reticulados sejam comprometidos.",
+   level:"SHA2-128f → 1",
+   params:"Mesma nomenclatura do SPHINCS+: SHA2, nível 128, variante f."},
+
+  {fam:"hash-estado", name:"LMS", aka:"Leighton–Micali Signatures · HSS", pq:true, status:["std","SP 800-208"],
+   ids:["WOLFSSL_LMS_L1_H10_W4"],
+   what:"Árvore de Merkle cujas folhas são chaves de assinatura única (LM-OTS). Cada assinatura consome uma folha, e a chave privada guarda um contador que nunca pode voltar atrás: reusar uma folha permite forjar assinaturas. O KeyGen calcula a árvore inteira (lento); assinar é rápido, exceto quando precisa recompor caminhos da árvore — a cauda bimodal medida.",
+   type:"Pós-quântico · baseado em hash, com estado", base:"Segurança da função de hash (SHA-256)",
+   std:"RFC 8554 (2019) e NIST SP 800-208 (2020). Aprovado para casos com controle rígido do estado, como assinatura de firmware; recomendado pela CNSA 2.0 para esse uso.",
+   level:"≈5 por analogia (SHA-256/256); a SP 800-208 não atribui categoria",
+   params:"L1 = um nível de árvore (sem hierarquia); H10 = altura 10, ou seja, 2¹⁰ = 1024 assinaturas por chave; W4 = parâmetro de Winternitz de 4 bits (troca tamanho por tempo)."},
+  {fam:"hash-estado", name:"XMSS", aka:"eXtended Merkle Signature Scheme", pq:true, status:["std","SP 800-208"],
+   ids:["WOLFSSL_XMSS_SHA2_10_256"],
+   what:"Mesmo princípio do LMS — árvore de Merkle de assinaturas únicas (WOTS+) e estado obrigatório —, mas com máscaras aleatórias em cada hash, o que reduz a premissa de segurança a uma função de hash com segunda pré-imagem. Mantém um estado de travessia (BDS) na chave privada para acelerar a assinatura.",
+   type:"Pós-quântico · baseado em hash, com estado", base:"Segunda pré-imagem da função de hash (SHA-256)",
+   std:"RFC 8391 (2018) e NIST SP 800-208 (2020), com as mesmas restrições de uso do LMS.",
+   level:"≈5 por analogia (SHA-256/256)",
+   params:"SHA2 = SHA-256; 10 = altura da árvore, 1024 assinaturas; 256 = saída de 256 bits (n = 32 B)."},
+
+  {fam:"multivariada", name:"UOV", aka:"Unbalanced Oil and Vinegar", pq:true, status:["cand","Onramp NIST · 3ª rodada"],
+   ids:["LIBOQS_UOV_OV_IP_PKC_SKC"],
+   what:"O esquema multivariado clássico (Kipnis, Patarin e Goubin, 1999). A chave pública é um sistema de equações quadráticas; a privada é uma estrutura oculta que separa variáveis \"óleo\" e \"vinagre\" e permite resolver o sistema. Assinaturas minúsculas e Sign quase determinístico, com chave pública de dezenas de KB e muita memória de trabalho.",
+   type:"Pós-quântico · multivariado", base:"Resolver sistemas quadráticos multivariados (MQ) e recuperar o subespaço óleo",
+   std:"Candidato ao processo de assinaturas adicionais do NIST (onramp), aberto em 2023 para diversificar além dos reticulados.",
+   level:"ov-Ip → 1",
+   params:"Ip = conjunto I (nível 1) sobre GF(256); pkc = chave pública comprimida; skc = chave privada comprimida (só a semente). Única variante que cabe nos 433 KB de RAM do C6."},
+  {fam:"multivariada", name:"MAYO", aka:"Oil and vinegar com chave \"batida\" (whipping)", pq:true, status:["cand","Onramp NIST · 3ª rodada"],
+   ids:["LIBOQS_MAYO_1","LIBOQS_MAYO_2"],
+   what:"Variante do UOV que usa um espaço de óleo pequeno e o \"expande\" combinando várias cópias da chave pública na hora de assinar. Isso encolhe a chave pública de centenas de KB para 1–5 KB, preservando assinaturas pequenas. O custo aparece na stack: a expansão é montada em memória local.",
+   type:"Pós-quântico · multivariado", base:"MQ e variante \"whipped\" do problema UOV",
+   std:"Candidato ao onramp de assinaturas adicionais do NIST.",
+   level:"MAYO-1 → 1 · MAYO-2 → 1",
+   params:"MAYO-1 e MAYO-2 são dois equilíbrios diferentes no nível 1: o MAYO-2 tem assinatura menor e chave pública maior. MAYO-3 e MAYO-5 não cabem na RAM do C6."},
+  {fam:"multivariada", name:"SNOVA", aka:"Simple Noncommutative UOV with more Algebra", pq:true, status:["cand","Onramp NIST · 3ª rodada"],
+   ids:["LIBOQS_SNOVA_24_5_4","LIBOQS_SNOVA_25_8_3"],
+   what:"UOV reescrito sobre um anel de matrizes não comutativo: cada variável é uma matriz l × l em vez de um elemento do corpo. Com isso as chaves públicas ficam na faixa de 1–2 KB e as assinaturas abaixo de 250 B. Assinar e verificar custam segundos no C6, e a stack chega a 270 KB.",
+   type:"Pós-quântico · multivariado", base:"MQ sobre anel de matrizes (UOV não comutativo)",
+   std:"Candidato ao onramp de assinaturas adicionais do NIST.",
+   level:"24-5-4 → 1 · 25-8-3 → 1",
+   params:"(v, o, l): v = variáveis vinagre, o = variáveis óleo, l = dimensão das matrizes do anel. Os dois conjuntos medidos são de nível 1 com equilíbrios diferentes de tamanho e tempo."},
+];
+
+// Uso provável: onde o esquema tende a aparecer, por quê (com os números medidos) e onde não serve.
+const USES = {
+  "RSA": {
+    cases:["Verificação em infraestrutura legada: cadeias X.509 de TLS, assinatura de código (Authenticode, pacotes) e secure boot já provisionado com chave RSA.",
+           "Dispositivos que só verificam — o fabricante ou o servidor assina, o equipamento confere."],
+    why:["O expoente público pequeno (65537) torna a verificação barata: 41,6 ms no C6, contra 344 ms para assinar. A assimetria favorece quem só verifica.",
+         "Suporte universal: toda biblioteca, HSM e sistema operacional aceita RSA, então ele continua onde a troca custa caro."],
+    avoid:"Gerar chaves no dispositivo (5,7 s em média, com pior caso de 16,2 s por causa da busca de primos) e qualquer projeto novo com vida útil além de 2030–2035."},
+  "ECDSA": {
+    cases:["TLS e certificados X.509: é a assinatura mais comum da web moderna.",
+           "IoT: atestação de dispositivo no Matter, certificados de nuvem (AWS IoT, Azure), FIDO2/WebAuthn.",
+           "Secure boot e OTA em microcontroladores — o próprio ESP32-C6 aceita ECDSA P-256 no secure boot v2."],
+    why:["Chaves e assinaturas minúsculas (32 B privada, 65 B pública, até 72 B de assinatura) cabem em qualquer protocolo, até em BLE.",
+         "Rápido e barato: 22–27 ms por assinatura e ~0,0008 mWh no wolfSSL e no mbedTLS, com aceleração em hardware em muitos SoCs.",
+         "A diferença de 6× para o micro-ecc (139 ms) mostra que, aqui, a biblioteca pesa tanto quanto o algoritmo."],
+    avoid:"Dispositivos com gerador aleatório ruim (repetir o nonce entrega a chave privada) e chaves raiz ou firmware que precisem continuar confiáveis depois de 2035."},
+  "Ed25519": {
+    cases:["SSH (tipo de chave padrão do OpenSSH), assinatura de pacotes e releases (signify, minisign), endereços onion v3 do Tor.",
+           "Protocolos novos e firmware de IoT que não precisam de conformidade FIPS legada."],
+    why:["Determinístico: não depende do RNG na hora de assinar, o que elimina a falha clássica do ECDSA — relevante em microcontroladores.",
+         "Projetado para tempo constante e fórmulas completas, o que facilita implementar sem vazamento por canal lateral.",
+         "O clássico mais rápido medido: 20,9 ms por assinatura, com chave pública de 32 B."],
+    avoid:"Ambientes presos a listas de conformidade antigas que só aceitam curvas NIST, e o mesmo horizonte pós-2035 dos demais clássicos."},
+
+  "ML-DSA": {
+    cases:["Substituto geral de RSA e ECDSA: certificados X.509, TLS 1.3 (primeiro em modo híbrido), assinatura de documentos e identidade digital.",
+           "Assinatura de código e firmware em geral; a CNSA 2.0 exige ML-DSA-87 em sistemas de segurança nacional dos EUA.",
+           "ML-DSA-44 como opção para IoT e cartões, onde cada KB conta."],
+    why:["É o padrão final (FIPS 204) e a recomendação primária do NIST — é o que as bibliotecas, HSMs e PKIs vão suportar primeiro.",
+         "Equilíbrio: no C6, 669 ms para assinar e 328 ms para verificar, com assinatura de 2,4 KB e chave pública de 1,3 KB.",
+         "Só aritmética inteira, sem ponto flutuante nem amostragem gaussiana: é o reticulado mais simples de implementar com proteção contra canais laterais."],
+    avoid:"Sistemas de tempo real que não toleram a cauda da amostragem por rejeição (p99 de 1,8 s e pior caso de 3,4 s no ML-DSA-44) e canais muito estreitos (LoRa, BLE advertising), onde 2,4 KB não cabem num quadro."},
+  "Falcon": {
+    cases:["Onde o tamanho de assinatura + chave pública domina: cadeias de certificados em TLS (cada certificado leva uma chave e uma assinatura), DNSSEC, blockchains e ledgers.",
+           "Arquitetura servidor assina / dispositivo verifica: atualizações e mensagens verificadas em hardware restrito."],
+    why:["Menor soma assinatura + chave pública entre os reticulados: 752 + 897 B no Falcon-512, contra 2420 + 1312 B no ML-DSA-44.",
+         "Verificação mais rápida entre os pós-quânticos medidos: 73,9 ms no Falcon-512.",
+         "Mas assinar exige ponto flutuante de precisão dupla e amostragem gaussiana, difíceis de proteger contra canais laterais em microcontroladores; e o KeyGen é longo e imprevisível (média de 8,8 s, pior caso de 48,6 s)."],
+    avoid:"Gerar chaves ou assinar em dispositivos expostos a ataque físico, e qualquer uso que precise de tempo previsível no KeyGen."},
+
+  "SPHINCS+": {
+    cases:["Hoje, principalmente referência histórica e de pesquisa: implementações adotadas antes do FIPS 205 e comparações como a desta bancada.",
+           "O perfil do 128s — assinar raramente, verificar muito — corresponde ao de chaves raiz e autoridades certificadoras offline."],
+    why:["Não interopera com o SLH-DSA padronizado, e o liboqs já removeu esta versão; um sistema novo deve usar o SLH-DSA.",
+         "Os números medidos mostram o compromisso da família: o 128s troca uma assinatura 54 % menor (7,9 KB) por um Sign de 116,8 s, mas verifica mais rápido que o 128f (117 ms contra 336 ms)."],
+    avoid:"Qualquer implantação nova (use SLH-DSA) e qualquer cenário em que o dispositivo assine com frequência."},
+  "SLH-DSA": {
+    cases:["Âncoras de confiança de longa duração: CA raiz, raiz de confiança do secure boot em hardware com vida útil de 15–20 anos.",
+           "Assinatura de firmware e atualizações quando se quer a premissa mínima e não se pode gerenciar estado.",
+           "Plano B da migração: se reticulados forem enfraquecidos, é a alternativa padronizada de outra família."],
+    why:["A segurança depende só da função de hash — a premissa mais estudada e conservadora de todas.",
+         "Sem estado: não herda o risco operacional do LMS/XMSS de reutilizar uma folha.",
+         "Chaves minúsculas (32 B pública, 64 B privada) cabem em eFuse/OTP; verificar custa 186 ms no C6. O preço é a assinatura de 17 KB e 3,1 s para assinar — por isso assina no servidor e verifica no dispositivo."],
+    avoid:"Assinar muitas mensagens no próprio dispositivo e canais onde 17 KB por assinatura não cabem."},
+
+  "LMS": {
+    cases:["Assinatura de firmware, bootloader e atualizações OTA — o uso para o qual a SP 800-208 foi escrita.",
+           "Secure boot com a chave de assinatura guardada num HSM do fabricante, que controla o estado.",
+           "A CNSA 2.0 recomenda LMS/XMSS para assinatura de software e firmware já na primeira etapa da migração."],
+    why:["Está padronizado desde 2020, antes do ML-DSA: é o que se podia adotar primeiro, e o firmware assinado hoje precisa ser verificável por décadas.",
+         "Verificar é tão barato quanto um clássico: 43 ms e 0,0016 mWh no C6, praticamente o custo do ECDSA no mbedTLS (40 ms), usando só SHA-256 — que o C6 acelera em hardware.",
+         "O limite de assinaturas não incomoda: um fabricante publica poucas versões de firmware, e 1024 (ou milhões, com HSS de vários níveis) bastam. Chave pública de 60 B."],
+    avoid:"Tudo em que o próprio dispositivo assina: o KeyGen leva 80 s, e o estado em flash fica sujeito a reset e queda de energia — um brownout como o de 07/set, no meio de uma gravação de contador, pode causar reuso de folha. Também não serve para TLS nem para mensagens de usuário."},
+  "XMSS": {
+    cases:["Os mesmos do LMS: firmware, bootloader e atualizações assinados num HSM que controla o estado.",
+           "Ambientes que seguem recomendações europeias, como as do BSI alemão, que citam o XMSS lado a lado com o LMS."],
+    why:["Tem uma prova de segurança mais apertada que o LMS, apoiada só na segunda pré-imagem do hash, graças às máscaras aleatórias.",
+         "Mas, nesta bancada, custa bem mais que o LMS: KeyGen de 346 s (4,3×), Sign de 1,4 s (9×) e Verify de 196 ms (4,5×). Por isso o LMS tende a ser o escolhido em embarcados."],
+    avoid:"Os mesmos casos do LMS, e cenários em que o tempo de provisionamento da chave importa."},
+
+  "UOV": {
+    cases:["Mensagens assinadas em canais muito estreitos quando o verificador já tem a chave pública instalada: telemetria em LoRa, BLE advertising, tags NFC, QR codes.",
+           "Protocolos em que a chave pública é distribuída uma vez e fica armazenada no servidor ou no firmware."],
+    why:["Assinatura de 128 B — a menor entre os pós-quânticos medidos, abaixo até do RSA-2048.",
+         "Sign quase determinístico (CV ≤ 0,3 %): tempo previsível, bom para tempo real.",
+         "O custo está do outro lado: chave pública de 43,6 KB e 238–282 KB de heap, o que ocupa quase toda a RAM do C6. Ainda é candidato, sem padrão."],
+    avoid:"Certificados e cadeias (a chave pública viaja junto), dispositivos com pouca RAM e produção antes da padronização."},
+  "MAYO": {
+    cases:["O nicho do UOV quando a chave pública também precisa trafegar: certificados compactos, IoT e comunicação veicular (V2X), mensagens assinadas em BLE."],
+    why:["Mantém assinaturas pequenas (186 B no MAYO-2, 454 B no MAYO-1) com chave pública de 1,4–4,9 KB, contra 43,6 KB do UOV.",
+         "O MAYO-2 teve o Sign sem estado mais rápido de todos os pós-quânticos medidos (376 ms) e verifica em 188 ms, gastando por assinatura pouco mais da metade da energia do ML-DSA-44 (0,014 contra 0,026 mWh).",
+         "O preço é a stack: 118–284 KB, o que exige uma tarefa com pilha grande — o firmware exploratório precisou de 320 KB. Ainda é candidato."],
+    avoid:"Tarefas com pouca stack, as variantes de nível 3 e 5 (não cabem nos 433 KB do C6) e produção antes da padronização."},
+  "SNOVA": {
+    cases:["Protocolos em que o que conta é a soma de assinatura e chave pública transmitidas juntas — certificados e mensagens autocontidas em enlaces limitados."],
+    why:["Menor soma assinatura + chave pública medida entre os pós-quânticos: 248 + 1016 B no SNOVA-24-5-4, abaixo dos 752 + 897 B do Falcon-512.",
+         "Mas, no C6, verificar custa tanto quanto assinar (2,2 s no 24-5-4), a stack chega a 270 KB e o Sign tem cauda (pior caso de 4,8 s).",
+         "É o esquema mais novo do grupo, e a estrutura algébrica extra ainda está sendo avaliada pela criptoanálise durante o processo do NIST."],
+    avoid:"Cenários com verificação frequente em microcontrolador, tarefas com pouca stack e produção antes da padronização."},
+};
+
+
+const IOT = {
+  "RSA": {v:[["ok","Verificar no dispositivo"],["meh","Assinar no dispositivo"],["no","Gerar chave no dispositivo"]],
+    text:"Só para verificar em ecossistemas legados — secure boot e OTA já provisionados com RSA. Gerar a chave no dispositivo leva 5,7 s em média e até 16 s, e a chave de 256 B é grande para o nível de segurança."},
+  "ECDSA": {v:[["ok","Verificar no dispositivo"],["ok","Assinar no dispositivo"],["meh","Vida útil além de 2035"]],
+    text:"O padrão atual de IoT: certificado de dispositivo no Matter, AWS IoT e Azure, mTLS e secure boot v2 do ESP32. Assina e verifica com pouca energia e cabe em BLE. O limite é o horizonte: um sensor instalado hoje com vida útil de 15 anos passa de 2035. Exige um bom RNG no dispositivo."},
+  "Ed25519": {v:[["ok","Verificar no dispositivo"],["ok","Assinar no dispositivo"],["meh","Vida útil além de 2035"]],
+    text:"A melhor opção clássica quando o dispositivo assina — telemetria e identidade —, porque não depende do RNG na hora de assinar: um RNG fraco no boot é um defeito comum em microcontroladores e, com ECDSA, entregaria a chave. É a ponte razoável até os multivariados serem padronizados."},
+  "ML-DSA": {v:[["ok","Verificar no dispositivo"],["ok","Assinar no dispositivo"],["meh","Rádio de baixa banda"]],
+    text:"A escolha padronizada para o dispositivo assinar: identidade, mTLS pós-quântico (primeiro híbrido com ECDSA) e atestação. Roda no C6 com cerca de 51 KB de RAM. Em tempo real, dimensione pelo p99 (1,8 s), não pela média; a assinatura de 2,4 KB exige fragmentação em BLE e é inviável em LoRa."},
+  "Falcon": {v:[["ok","Verificar no dispositivo"],["no","Assinar no dispositivo"],["no","Gerar chave no dispositivo"]],
+    text:"O melhor para o dispositivo verificar comandos e mensagens vindos da nuvem: é o Verify pós-quântico mais rápido medido (74 ms), a verificação usa só aritmética inteira e a assinatura de 752 B cabe melhor no rádio. Assinar exige ponto flutuante vulnerável a canais laterais, e o KeyGen chega a 48 s — deixe ambos para o servidor e a fábrica."},
+  "SPHINCS+": {v:[["ok","Verificar no dispositivo"],["no","Assinar no dispositivo"],["no","Implantação nova"]],
+    text:"Mesmo papel do SLH-DSA — raiz de confiança verificada no boot. A variante 128s tem assinatura menor (7,9 KB) e verificação ainda mais barata, mas assinar leva 117 s. Como esta versão é pré-padrão, um produto usaria o SLH-DSA equivalente."},
+  "SLH-DSA": {v:[["ok","Verificar no dispositivo"],["no","Assinar no dispositivo"],["ok","Chave em eFuse"]],
+    text:"Secure boot e OTA quando não se quer gerenciar estado nem depender de reticulados. A chave pública de 32 B cabe em eFuse; verificar custa 186 ms e poucos KB de RAM. O dispositivo não deve assinar: 3,1 s e 17 KB por assinatura, que no rádio viram dezenas de pacotes BLE."},
+  "LMS": {v:[["ok","Verificar no dispositivo"],["no","Assinar no dispositivo"],["ok","Chave em eFuse"]],
+    text:"O candidato natural a secure boot e OTA pós-quânticos — provavelmente a primeira coisa PQ a chegar num ESP32. Verificar custa 43 ms e cerca de 2 KB de RAM, praticamente o custo do ECDSA, usando só SHA-256 acelerado em hardware; a chave pública de 60 B cabe em eFuse. O estado fica no HSM do fabricante. Nunca assine no dispositivo: KeyGen de 80 s e risco de reuso de folha num brownout durante a gravação do contador."},
+  "XMSS": {v:[["ok","Verificar no dispositivo"],["no","Assinar no dispositivo"],["meh","Frente ao LMS"]],
+    text:"Mesmo papel do LMS, mas no C6 verifica 4,5× mais devagar e gera chaves 4,3× mais devagar. Em embarcados perde para o LMS, a menos que a política exija XMSS."},
+  "UOV": {v:[["ok","Verificar no dispositivo"],["meh","Assinar no dispositivo"],["ok","Rádio de baixa banda"],["no","Sem padrão"]],
+    text:"Telemetria em LoRa, NFC e BLE advertising: assinatura de 128 B e tempo de Sign previsível. A chave pública de 43,6 KB fica pré-instalada no servidor e não viaja. O problema é a RAM: 282 KB de heap deixam pouco para o resto da aplicação no C6."},
+  "MAYO": {v:[["ok","Verificar no dispositivo"],["ok","Assinar no dispositivo"],["ok","Rádio de baixa banda"],["no","Sem padrão"]],
+    text:"O pós-quântico sem estado mais barato para o dispositivo assinar (376 ms no MAYO-2) com assinatura de 186 B, compatível com BLE e LoRa — o que se testaria para telemetria assinada em rádio de baixa banda. Custa 118–284 KB de stack, o que no C6 exige reservar a tarefa quase inteira."},
+  "SNOVA": {v:[["meh","Verificar no dispositivo"],["meh","Assinar no dispositivo"],["no","Sem padrão"]],
+    text:"Menor soma de assinatura e chave pública (1,3 KB), útil se o dispositivo enviar a própria chave junto. Mas é o pior perfil para IoT: verificar custa tanto quanto assinar (2,2 s no 24-5-4), a stack chega a 263 KB e a energia por verificação é a mais alta entre os pós-quânticos sem estado."},
+};
+
+function renderIotWh(){
+  const t = document.getElementById("iot-wh");
+  const fmtK = (e) => e ? new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0}).format(1000/e) : "—";
+  const ram = (a) => Math.max(...Object.values(a.ops).map(o => o.heap_max + o.stack_max));
+  const rows = DATA.algos.slice().sort((x,y) => x.ops.Verify.e_tot - y.ops.Verify.e_tot);
+  const bestS = Math.min(...rows.filter(a => a.fam !== "classico" && a.fam !== "hash-estado").map(a => a.ops.Sign.e_tot));
+  const bestV = Math.min(...rows.filter(a => a.fam !== "classico").map(a => a.ops.Verify.e_tot));
+  t.querySelector("thead").innerHTML = `<tr><th class="l" scope="col">Algoritmo</th><th scope="col">Nível</th><th scope="col">Assinaturas / Wh</th><th scope="col">Verificações / Wh</th><th scope="col">Assinatura (B)</th><th scope="col">RAM de pico</th></tr>`;
+  t.querySelector("tbody").innerHTML = rows.map(a => `<tr>
+    <td class="l"><span class="algo">${sw(a.fam)}${a.name} <span class="lib">${a.lib}</span></span></td>
+    <td>${lvlHTML(a)}</td>
+    <td class="${a.ops.Sign.e_tot === bestS ? "good" : ""}">${a.fam === "hash-estado" ? '<span class="muted" title="Não assinar no dispositivo">' + fmtK(a.ops.Sign.e_tot) + '</span>' : fmtK(a.ops.Sign.e_tot)}</td>
+    <td class="${a.ops.Verify.e_tot === bestV ? "good" : ""}">${fmtK(a.ops.Verify.e_tot)}</td>
+    <td class="${a.sizes_nominal ? "muted" : ""}">${fmtB(a.sig)}</td>
+    <td>${fmtKB(ram(a))}</td></tr>`).join("");
+}
+
+function renderGloss(){
+  const byId = Object.fromEntries(DATA.algos.map(a => [a.id, a]));
+  document.getElementById("gloss").innerHTML = Object.entries(FAM).map(([k,f]) => {
+    const terms = GLOSS.filter(g => g.fam === k);
+    return `<div class="gloss-fam"><h3>${sw(k)}${f.name}</h3><div class="gloss-grid">` + terms.map(g => {
+      const vars = g.ids.map(id => byId[id]).filter(Boolean).map(a => `<span><a href="#d-${a.id}" data-open="d-${a.id}">${a.name}</a> <span class="muted">${a.lib}</span></span>`).join("");
+      return `<article class="term" id="g-${g.name.replace(/[^A-Za-z0-9]/g,"")}">
+        <div class="term-head">
+          <div><h4>${g.name}</h4><div class="aka">${g.aka}</div></div>
+          <div class="pills">
+            <span class="pill ${g.pq ? "pq" : "nopq"}">${g.pq ? "PQC" : "Não PQC"}</span>
+            <span class="pill ${g.status[0]}">${g.status[1]}</span>
+          </div>
+        </div>
+        <div class="term-body">
+          <p>${g.what}</p>
+          ${USES[g.name] ? `<div class="use">
+            <div class="use-col"><span class="label">Uso provável</span><ul>${USES[g.name].cases.map(c => `<li>${c}</li>`).join("")}</ul></div>
+            <div class="use-col"><span class="label">Por quê</span><ul>${USES[g.name].why.map(c => `<li>${c}</li>`).join("")}</ul></div>
+            <div class="use-avoid"><span class="label">Não indicado</span><p>${USES[g.name].avoid}</p></div>
+            ${IOT[g.name] ? `<div class="use-iot"><span class="label">Em IoT</span>
+              <div class="verdicts">${IOT[g.name].v.map(([c,t]) => `<span class="vd ${c}">${t}</span>`).join("")}</div>
+              <p>${IOT[g.name].text}</p></div>` : ""}
+          </div>` : ""}
+          <dl class="facts">
+            <dt>Tipo</dt><dd>${g.type}</dd>
+            <dt>Problema difícil</dt><dd>${g.base}</dd>
+            <dt>Resiste a quântico?</dt><dd>${g.pq ? "Sim — não há algoritmo quântico eficiente conhecido contra o problema" : "Não — quebrado pelo algoritmo de Shor"}</dd>
+            <dt>Padronização</dt><dd>${g.std}</dd>
+            <dt>Nível NIST</dt><dd>${g.level}</dd>
+            <dt>Parâmetros</dt><dd>${g.params}</dd>
+            <dt>Medido como</dt><dd class="vars">${vars}</dd>
+          </dl>
+        </div>
+      </article>`;
+    }).join("") + `</div></div>`;
+  }).join("");
+  document.getElementById("gloss").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-open]"); if (!a) return;
+    const d = document.getElementById(a.dataset.open); if (d) d.open = true;
+  });
+}
+renderGloss();
+renderIotWh();
+</script>

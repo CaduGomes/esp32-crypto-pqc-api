@@ -770,6 +770,29 @@ else()
                                   "${THIS_INCLUDE_TIMER}"
                                   "${THIS_INCLUDE_DRIVER}" # this will typically only be needed for wolfSSL benchmark
                                )
+
+        # ── Fix de ordem de include: wc_lms_impl.c / wc_xmss_impl.c ──────────
+        # Bug do wolfSSL 5.7.4: esses dois arquivos incluem <wolfcrypt/wc_lms.h>
+        # (resp. wc_xmss.h) ANTES de qualquer coisa que puxe settings.h. O header
+        # inteiro é guardado por `#if defined(WOLFSSL_HAVE_LMS) && defined(
+        # WOLFSSL_WC_LMS)` — macros que só existem depois do settings.h ler o
+        # user_settings.h. Resultado: o header expande VAZIO (mas já marca seu
+        # include guard), o error-crypt.h logo abaixo puxa o settings.h, o corpo
+        # do .c passa a compilar e explode em 'unknown type name LmsState' /
+        # 'wc_Sha256'. No build autotools isso não aparece porque HAVE_CONFIG_H
+        # entrega as macros antes. Force-include resolve sem tocar no upstream.
+        #
+        # -Wno-error=maybe-uninitialized: falso positivo do GCC em
+        # wc_xmss_impl.c:3463 ('idx'), código upstream — rebaixado a warning
+        # só nestes 2 arquivos, sem afrouxar o -Werror do resto do projeto.
+        if(EXISTS "${WOLFSSL_ROOT}/wolfcrypt/src/wc_lms_impl.c")
+            set_source_files_properties(
+                "${WOLFSSL_ROOT}/wolfcrypt/src/wc_lms_impl.c"
+                "${WOLFSSL_ROOT}/wolfcrypt/src/wc_xmss_impl.c"
+                PROPERTIES COMPILE_FLAGS
+                "-include ${WOLFSSL_ROOT}/wolfssl/wolfcrypt/settings.h -Wno-error=maybe-uninitialized")
+            message(STATUS "Aplicado force-include de settings.h em wc_{lms,xmss}_impl.c")
+        endif()
     else()
         # Register the component simply to allow CMake to complete, but there's no wolfSSL source.
         # Expect many other errors, but the project should at least be loadable and UI can edit Kconfig settings.

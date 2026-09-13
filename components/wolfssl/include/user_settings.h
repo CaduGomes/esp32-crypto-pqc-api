@@ -1126,3 +1126,37 @@ Turn on timer debugging (used when CPU cycles not available)
 #define ECC256
 #define HAVE_ECC_BRAINPOOL
 #define HAVE_ED448
+
+/* ============================================================
+ * Assinaturas hash-based COM ESTADO — NIST SP 800-208 (2020)
+ * Habilitadas para o modo exploratório do benchmark (PQC_EXPLORE=1).
+ * WOLFSSL_WC_{LMS,XMSS} = implementação NATIVA do wolfSSL (wc_lms.c /
+ * wc_xmss.c); sem elas o build tentaria as libs externas hash-sigs /
+ * xmss-reference, que não existem aqui.
+ * MAX_LEVELS/MAX_HEIGHT dimensionam buffers em RAM → mantidos no mínimo
+ * necessário para os parâmetros usados (L1_H10 e XMSS-SHA2_10_256).
+ * ============================================================ */
+#ifdef PQC_EXPLORE
+#define WOLFSSL_HAVE_LMS
+#define WOLFSSL_WC_LMS
+#define WOLFSSL_LMS_MAX_LEVELS 2
+#define WOLFSSL_LMS_MAX_HEIGHT 10
+
+#define WOLFSSL_HAVE_XMSS
+#define WOLFSSL_WC_XMSS
+#define WOLFSSL_XMSS_MAX_HEIGHT 10
+
+/* LMS/XMSS fazem ~1 MILHÃO de chamadas de SHA-256 por KeyGen (constroem a
+ * árvore de Merkle de 2^10 folhas, cada uma com dezenas de cadeias de hash).
+ * O port Espressif do wolfSSL não consegue pegar o lock do acelerador de HW
+ * nesse padrão de chamada e emite DUAS linhas de ESP_LOGW por chamada
+ * ("esp_sha_need_byte_reversal during init?" / "forgot to try HW lock
+ * first?"). Medido em 07/set/2026: 75.000 pares de linhas em ~13 min, com o
+ * KeyGen sem terminar — a UART vira o gargalo e a medição de tempo perde o
+ * sentido. Forçando SHA por SOFTWARE só neste build (o guard PQC_EXPLORE
+ * mantém o firmware da tese, onde o ECDSA usa o acelerador, intocado).
+ * Efeito colateral desejável: LMS/XMSS passam a ser medidos na MESMA
+ * condição do SPHINCS+ (SHA-2 em software, via liboqs) — comparação justa. */
+#define NO_WOLFSSL_ESP32_CRYPT_HASH
+#endif  // PQC_EXPLORE
+

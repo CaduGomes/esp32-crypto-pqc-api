@@ -8,6 +8,29 @@ cmake_minimum_required(VERSION 3.16)
 # Optional no watchdog typically used for test & benchmark
 add_compile_options(-DWOLFSSL_ESP_NO_WATCHDOG=1)
 
+# ── Modo exploratório (PQC_EXPLORE=1) ───────────────────────────────────────
+# Precisa ser um define GLOBAL, não só do componente main: ele controla
+# oqsconfig.h (liboqs), user_settings.h (wolfSSL) e WolfsslModule (CryptoAPI).
+# Sem isso, MAYO/SNOVA/UOV e LMS/XMSS entrariam no firmware DA TESE também —
+# o que deslocaria a medição de footprint de flash (T2), cuja baseline foi
+# fechada em 23/jun/2026. MEDIDO (07/set/2026): com o guard, o firmware da tese
+# fica em 0x131ad0 contra 0x1319d0 do baseline do git — +256 B (0,02%), vindos
+# só das novas entradas do switch de plan_for() e do stub de
+# is_stateful_hash_based(); NENHUM código de cripto novo entra. Como o delta
+# incide igualmente sobre a baseline e sobre cada variante, os incrementos
+# por família do T2 (Falcon ~152KB, ML-DSA ~102KB, SPHINCS+ ~63KB) não mudam.
+if(DEFINED ENV{PQC_EXPLORE_UOV})
+    add_compile_options(-DPQC_EXPLORE_UOV=1)
+endif()
+if(DEFINED ENV{PQC_EXPLORE_PART} AND NOT "$ENV{PQC_EXPLORE_PART}" STREQUAL "")
+    add_compile_options(-DPQC_EXPLORE_PART=$ENV{PQC_EXPLORE_PART})
+    message(STATUS "PQC_EXPLORE_PART=$ENV{PQC_EXPLORE_PART} (execução parcial)")
+endif()
+if(DEFINED ENV{PQC_EXPLORE})
+    add_compile_options(-DPQC_EXPLORE=1)
+    message(STATUS "PQC_EXPLORE=1 (global): multivariadas + LMS/XMSS habilitados")
+endif()
+
 # The wolfSSL CMake file should be able to find the source code.
 # Otherwise, assign an environment variable or set it here:
 #

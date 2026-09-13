@@ -62,6 +62,22 @@ static const char *TAG = "BenchPQC";
   #ifndef N_KEYGEN_STOCH
     #define N_KEYGEN_STOCH 1000
   #endif
+  // Variantes 's' (small signature) do SPHINCS+/SLH-DSA: Sign na casa de
+  // dezenas de segundos. N=30x9 tamanhos seria >6h SÓ para elas. N=3 basta
+  // para a comparação de ORDEM DE GRANDEZA que o modo exploratório busca.
+  #ifndef N_SLOW_SIGN
+    #define N_SLOW_SIGN 3
+  #endif
+  // LMS/XMSS: KeyGen constrói a árvore de Merkle inteira (2^10 = 1024 chaves
+  // OTS) → ordens de grandeza mais caro que qualquer outro KeyGen do bench.
+  // N=5 dá média e dispersão sem dominar o tempo de bancada.
+  #ifndef N_STATEFUL_KEYGEN
+    #define N_STATEFUL_KEYGEN 5
+  #endif
+#endif
+#ifdef FAST_BENCH
+  #define N_SLOW_SIGN 1
+  #define N_STATEFUL_KEYGEN 1
 #endif
 
 // Plano de N por operação para um esquema. n_sign_tail=0 ⇒ sem bloco de cauda.
@@ -86,6 +102,40 @@ static BenchPlan plan_for(Algorithms a) {
         // Sign/Verify são determinísticos.
         case FALCON: case FALCON_512: case FALCON_1024:
             p.n_keygen    = N_KEYGEN_STOCH;
+            break;
+        // Multivariadas (3ª rodada): Sign resolve um sistema linear e REPETE
+        // quando a solução não existe → estocástico, como o ML-DSA. São rápidas
+        // (ordem de ms), então o sweep + cauda custa segundos, não horas.
+        case MAYO_1: case MAYO_2:
+        case SNOVA_24_5_4: case SNOVA_25_8_3:
+        case UOV_OV_IP_PKC_SKC:
+            p.n_sign      = N_SIGN_SWEEP;
+            p.n_sign_tail = N_SIGN_TAIL;
+            break;
+        // Sign lentíssimo → reduz SÓ o Sign; KeyGen/Verify seguem com N cheio.
+        // Dois grupos caem aqui:
+        //  (a) variantes 's' (small signature): o tradeoff f/s troca Sign por
+        //      Verify e tamanho.
+        //  (b) TODAS as variantes SHAKE. MEDIDO em 07/set/2026 no C6:
+        //      shake_128f leva ~5 MINUTOS por assinatura contra ~5,6 s da
+        //      sha2_128f — 50x. O RISC-V do C6 não tem acelerador de Keccak e
+        //      o Keccak-f[1600] opera em lanes de 64 bits num core de 32.
+        //      Sem esta linha, um único config SHAKE consome ~1,6 h da bancada.
+        case SPHINCS_SHA2_128S: case SPHINCS_SHA2_192S: case SPHINCS_SHA2_256S:
+        case SPHINCS_SHAKE_128F: case SPHINCS_SHAKE_192F: case SPHINCS_SHAKE_256F:
+        case SPHINCS_SHAKE_128S: case SPHINCS_SHAKE_192S: case SPHINCS_SHAKE_256S:
+        case SLH_DSA_SHAKE_128F: case SLH_DSA_SHAKE_192F: case SLH_DSA_SHAKE_256F:
+        case SLH_DSA_SHA2_128S: case SLH_DSA_SHA2_192S: case SLH_DSA_SHA2_256S:
+        case SLH_DSA_SHAKE_128S: case SLH_DSA_SHAKE_192S: case SLH_DSA_SHAKE_256S:
+            p.n_sign      = N_SLOW_SIGN;
+            break;
+        // LMS/XMSS (SP 800-208): orçamento FINITO de 2^10 = 1024 assinaturas
+        // por chave. O bench gasta n_sign*9 = 270 — dentro do limite, com
+        // folga para o round-trip de validação. NÃO aumentar n_sign acima de
+        // 113 (113*9 = 1017) sem subir a altura da árvore em WolfsslModule.
+        case LMS_L1_H10_W4: case XMSS_SHA2_10_256:
+            p.n_keygen = N_STATEFUL_KEYGEN;
+            p.n_sign   = (N_DETERMINISTIC > 113) ? 113 : N_DETERMINISTIC;
             break;
         default:
             break;
@@ -256,6 +306,104 @@ typedef struct {
 // ============================================================
 // Um único build cobre todo o desenho estratificado (ver plan_for()): não há
 // mais modo FOCUS — N é despachado por esquema/operação em runtime.
+#ifndef PQC_EXPLORE_PART
+#define PQC_EXPLORE_PART 0
+#endif
+
+#if defined(PQC_EXPLORE_UOV)
+// ============================================================
+// PERFIL UOV ISOLADO (PQC_EXPLORE_UOV=1, sdkconfig.explore-uov)
+// UOV e MAYO têm perfis de memória OPOSTOS e não cabem no mesmo firmware do
+// C6 (431 KB de RAM): MAYO aloca ~145 KB na STACK, UOV aloca ~278 KB no HEAP.
+// Este build usa stack pequena para deixar heap para o UOV.
+// ============================================================
+TestConfig pqc_configs[] = {
+    {Libraries::LIBOQS_LIB, Algorithms::UOV_OV_IP_PKC_SKC, "LIBOQS_UOV_OV_IP_PKC_SKC"},
+};
+#elif defined(PQC_EXPLORE)
+// ============================================================
+// MODO EXPLORATÓRIO (PQC_EXPLORE=1) — NÃO é o escopo da tese.
+// Responde duas perguntas abertas, sem tocar no conjunto curado acima:
+//
+//  (a) "existe variante do SPHINCS+ mais rápida que a sha2_128f?"
+//      Contrasta o mesmo nível 1 em 4 eixos:
+//        sha2_128f   = referência já medida (5,60 s Sign / 336 ms Verify)
+//        shake_128f  = SHA2 vs SHAKE. O RISC-V do C6 não tem acelerador de
+//                      Keccak, e o Keccak-f[1600] é de lanes de 64 bits →
+//                      hipótese: SHAKE PERDE. Este run mede.
+//        sha2_128s   = tradeoff f/s. Sign muito mais lento (N_SLOW_SIGN),
+//                      mas Verify e tamanho de assinatura bem melhores.
+//        slh_dsa_sha2_128f = o FIPS 205 FINAL vs a submissão de 2022.
+//                      Devem empatar; se não empatarem, é achado.
+//
+//  (b) multivariadas da 3ª rodada (mai/2026): perfil oposto ao dos reticulados
+//      — assinatura minúscula, chave pública grande. UOV entra só na variante
+//      pkc_skc: as outras têm pk de 278 KB a 2,8 MB (não cabem nos 512 KB do C6).
+// ============================================================
+// ── Divisão em duas execuções (PQC_EXPLORE_PART) ────────────────────────────
+// Motivo: o run inteiro leva ~5,4 h e um brownout no meio derruba tudo o que
+// vinha depois (aconteceu em 07/set/2026, no SNOVA da 3ª hora). Quebrar limita
+// o raio de dano.
+//
+// CUSTO DA QUEBRA — registrar na metodologia: o CTR_DRBG é semeado UMA vez por
+// EXECUÇÃO (ver LiboqsModule.cpp), então cada algoritmo consome um trecho do
+// stream que depende do que rodou antes dele. Ao quebrar em duas execuções,
+// o primeiro algoritmo de cada parte passa a receber o mesmo trecho inicial.
+// Isso não enviesa médias, mas a reprodutibilidade exata passa a depender de
+// manter ESTA mesma composição de partes.
+//
+//   PART=1 (~2,4 h) hash-based + MAYO   — rápidos, baixo risco
+//   PART=2 (~3,0 h) SNOVA + LMS + XMSS  — os caros
+//   sem PART      (~5,4 h) tudo numa execução só (comparável aos runs antigos)
+#if PQC_EXPLORE_PART == 1
+TestConfig pqc_configs[] = {
+    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_128F,  "LIBOQS_SPHINCS_SHA2_128F"},
+    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_128F,  "LIBOQS_SLH_DSA_SHA2_128F"},
+    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_128S,  "LIBOQS_SPHINCS_SHA2_128S"},
+    {Libraries::LIBOQS_LIB, Algorithms::MAYO_1,             "LIBOQS_MAYO_1"},
+    {Libraries::LIBOQS_LIB, Algorithms::MAYO_2,             "LIBOQS_MAYO_2"},
+};
+#elif PQC_EXPLORE_PART == 2
+TestConfig pqc_configs[] = {
+    {Libraries::LIBOQS_LIB,  Algorithms::SNOVA_24_5_4,      "LIBOQS_SNOVA_24_5_4"},
+    {Libraries::LIBOQS_LIB,  Algorithms::SNOVA_25_8_3,      "LIBOQS_SNOVA_25_8_3"},
+    {Libraries::WOLFSSL_LIB, Algorithms::LMS_L1_H10_W4,     "WOLFSSL_LMS_L1_H10_W4"},
+    {Libraries::WOLFSSL_LIB, Algorithms::XMSS_SHA2_10_256,  "WOLFSSL_XMSS_SHA2_10_256"},
+};
+#else
+TestConfig pqc_configs[] = {
+    // ── (a) SPHINCS+ / SLH-DSA — nível 1, 4 eixos de comparação ──
+    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_128F,  "LIBOQS_SPHINCS_SHA2_128F"},
+    // SPHINCS+-SHAKE-128f REMOVIDO do run cheio. MEDIDO em 07/set/2026 no C6:
+    // 315,0 s POR ASSINATURA contra 5,6 s da sha2_128f — 56x. Com N=30x9 seriam
+    // ~24 h só para este config. O número acima já basta para a tese: o RISC-V
+    // do C6 não tem acelerador de Keccak e o Keccak-f[1600] opera em lanes de
+    // 64 bits num core de 32. Reabilitar só se houver interesse específico, e
+    // aí num único tamanho de mensagem.
+    {Libraries::LIBOQS_LIB, Algorithms::SLH_DSA_SHA2_128F,  "LIBOQS_SLH_DSA_SHA2_128F"},
+    {Libraries::LIBOQS_LIB, Algorithms::SPHINCS_SHA2_128S,  "LIBOQS_SPHINCS_SHA2_128S"},
+
+    // ── (b) Multivariadas — 3ª rodada do onramp NIST ──
+    {Libraries::LIBOQS_LIB, Algorithms::MAYO_1,            "LIBOQS_MAYO_1"},
+    {Libraries::LIBOQS_LIB, Algorithms::MAYO_2,            "LIBOQS_MAYO_2"},
+    {Libraries::LIBOQS_LIB, Algorithms::SNOVA_24_5_4,      "LIBOQS_SNOVA_24_5_4"},
+    {Libraries::LIBOQS_LIB, Algorithms::SNOVA_25_8_3,      "LIBOQS_SNOVA_25_8_3"},
+    // UOV NÃO entra aqui: precisa de ~278 KB de heap (pk_t) e este build tem
+    // stack de 320 KB p/ o MAYO, sobrando ~111 KB. Ver make pqc-explore-uov.
+
+    // MAYO-3/MAYO-5 removidos: a stack de keygen (367 KB e 822 KB) excede a
+    // RAM TOTAL do C6 (431 KB). Ver oqsconfig.h. Resultado em si p/ a tese.
+
+    // ── (c) Hash-based COM ESTADO — SP 800-208, backend wolfSSL ──
+    // Únicas assinaturas PQ APROVADAS que faltavam no testbed. Contraste
+    // direto com o SPHINCS+ (mesma base de segurança — hash — mas sem estado):
+    // espera-se Sign muito mais rápido e assinatura muito menor, ao custo de
+    // um orçamento finito de assinaturas por chave.
+    {Libraries::WOLFSSL_LIB, Algorithms::LMS_L1_H10_W4,    "WOLFSSL_LMS_L1_H10_W4"},
+    {Libraries::WOLFSSL_LIB, Algorithms::XMSS_SHA2_10_256, "WOLFSSL_XMSS_SHA2_10_256"},
+};
+#endif  // PQC_EXPLORE_PART
+#else
 TestConfig pqc_configs[] = {
     // ── Núcleo — Nível 1 NIST (comparação direta com o baseline clássico) ──
     {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_44,         "LIBOQS_ML_DSA_44"},
@@ -267,6 +415,7 @@ TestConfig pqc_configs[] = {
     {Libraries::LIBOQS_LIB, Algorithms::ML_DSA_87,   "LIBOQS_ML_DSA_87"},
     {Libraries::LIBOQS_LIB, Algorithms::FALCON_1024, "LIBOQS_FALCON_1024"},
 };
+#endif  // PQC_EXPLORE
 
 static void heap_stabilize() {
     heap_caps_check_integrity_all(true);

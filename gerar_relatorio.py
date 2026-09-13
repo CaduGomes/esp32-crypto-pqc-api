@@ -19,10 +19,11 @@ Semântica da agregação (por config, operação):
     idêntico ao critério do analyze_energia.py.
 
 Uso:
-    python3 gerar_relatorio.py [resultados_energia/energia_<ts>]
+    python3 gerar_relatorio.py [resultados_energia/energia_<ts> ...]
     (sem argumento: usa a captura mais recente em resultados_energia/)
 
-Saída: <base>_relatorio.md
+Saída: <base>_relatorio.md; com várias bases (ex.: as partes do modo
+exploratório), resultados_energia/relatorio_<ts_primeira>_a_<ts_última>.md
 """
 import glob
 import re
@@ -138,32 +139,56 @@ def aggregate_report(raw):
 
 
 def main():
-    base = (sys.argv[1] if len(sys.argv) > 1 else latest_base())
-    if not base:
+    bases = sys.argv[1:] or [latest_base()]
+    if not bases[0]:
         print("Nenhuma captura encontrada em resultados_energia/.", file=sys.stderr)
         return 1
-    base = base.rstrip("_")
+    bases = [b.rstrip("_") for b in bases]
 
-    raw = load_rows([f"{base}_c6.csv"])
-    if not raw:
-        print(f"Sem linhas de dados em {base}_c6.csv.", file=sys.stderr)
-        return 1
-    seen, by_cfg = aggregate_report(raw)
-    energy, idle = energy_per_config(base)
-    artifacts = parse_artifacts(base)
+    # Cada captura mantém sua própria P média e idle: juntar runs não mistura
+    # potências de sessões de bancada diferentes.
+    seen, by_cfg, energy, artifacts, origem, idles = [], {}, {}, {}, {}, {}
+    for base in bases:
+        raw = load_rows([f"{base}_c6.csv"])
+        if not raw:
+            print(f"Sem linhas de dados em {base}_c6.csv.", file=sys.stderr)
+            return 1
+        ts = base.split("energia_")[-1]
+        b_seen, b_by_cfg = aggregate_report(raw)
+        b_energy, idles[ts] = energy_per_config(base)
+        artifacts.update(parse_artifacts(base))
+        for cfg in b_seen:
+            if cfg in origem:
+                print(f"{cfg} aparece em {origem[cfg]} e {ts}.", file=sys.stderr)
+                return 1
+            seen.append(cfg)
+            origem[cfg] = ts
+            by_cfg[cfg] = b_by_cfg[cfg]
+            if cfg in b_energy:
+                energy[cfg] = b_energy[cfg]
 
-    ts = base.split("energia_")[-1]
+    if len(bases) == 1:
+        (ts, v), = idles.items()
+        capturas = f"Captura: `{ts}` · idle de referência: **{v:.1f} mW**"
+    else:
+        capturas = "Capturas: " + " · ".join(
+            f"`{ts}` (idle **{v:.1f} mW**)" for ts, v in idles.items())
     out = [f"# Relatório de Benchmark PQC — ESP32-C6\n",
-           f"_Captura: `{ts}` · idle de referência: **{idle:.1f} mW** "
-           f"· energia por E = P × t (método Lima 2025)_\n",
+           f"_{capturas} · energia por E = P × t (método Lima 2025)_\n",
            "Energia **total** usa a potência total (comparável ao baseline clássico); "
            "**líquida** desconta o idle (custo puro da cripto).\n",
            "Linhas KeyGen/Sign/Verify agregam os 9 tamanhos de mensagem com peso "
            "igual por tamanho (bloco de cauda excluído); a linha **Sign (cauda "
            "256 B)** traz o bloco TailFixed256 (N alto, p95/p99 com IC estreito).\n"]
+    if len(bases) > 1:
+        out.append("Várias capturas: cada algoritmo usa a potência e o idle da sua. "
+                   "Tempos são comparáveis entre capturas; **heap não é** quando os "
+                   "firmwares têm stack da task principal diferente (sai do mesmo pool).\n")
 
     for cfg in seen:
         out.append(f"\n## {cfg}\n")
+        if len(bases) > 1:
+            out.append(f"_Captura: `{origem[cfg]}` · idle {idles[origem[cfg]]:.1f} mW_\n")
         if cfg in artifacts:
             sg, pk, sk = artifacts[cfg]
             out.append(f"_Artefatos: assinatura **{sg} B** · chave pública **{pk} B** "
@@ -198,11 +223,16 @@ def main():
             return f"{mwh(pm, s['mean_us']):.5f}" if (s and pm is not None) else "—"
         out.append(f"| {cfg} | {cell('KeyGen')} | {cell('Sign')} | {cell('Verify')} |")
 
-    out_path = f"{base}_relatorio.md"
+    if len(bases) == 1:
+        out_path = f"{bases[0]}_relatorio.md"
+    else:
+        out_path = (f"resultados_energia/relatorio_{bases[0].split('energia_')[-1]}"
+                    f"_a_{bases[-1].split('energia_')[-1]}.md")
     with open(out_path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(out) + "\n")
     print(f"Relatório gerado: {out_path}")
-    print(f"  {len(seen)} algoritmos · idle {idle:.1f} mW")
+    print(f"  {len(seen)} algoritmos · " +
+          " · ".join(f"idle {v:.1f} mW" for v in idles.values()))
     return 0
 
 

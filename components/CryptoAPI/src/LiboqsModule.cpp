@@ -199,6 +199,30 @@ int LiboqsModule::init(Algorithms algorithm, Hashes hash, size_t length_of_shake
     case SLH_DSA_SHAKE_256S:
         alg_name = OQS_SIG_alg_slh_dsa_pure_shake_256s;
         break;
+
+    // ── 3ª rodada NIST — multivariadas ──
+    case MAYO_1:
+        alg_name = OQS_SIG_alg_mayo_1;
+        break;
+    case MAYO_2:
+        alg_name = OQS_SIG_alg_mayo_2;
+        break;
+    case MAYO_3:
+        alg_name = OQS_SIG_alg_mayo_3;
+        break;
+    case MAYO_5:
+        alg_name = OQS_SIG_alg_mayo_5;
+        break;
+    case SNOVA_24_5_4:
+        alg_name = OQS_SIG_alg_snova_SNOVA_24_5_4;
+        break;
+    case SNOVA_25_8_3:
+        alg_name = OQS_SIG_alg_snova_SNOVA_25_8_3;
+        break;
+    case UOV_OV_IP_PKC_SKC:
+        alg_name = OQS_SIG_alg_uov_ov_Ip_pkc_skc;
+        break;
+
     default:
         ESP_LOGE(TAG, "Unknown algorithm for Liboqs");
         return -1;

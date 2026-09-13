@@ -2,6 +2,79 @@
 #include <esp_task_wdt.h>
 
 static const char *TAG = "WolfsslModule";
+
+// ============================================================
+// Assinaturas hash-based COM ESTADO (LMS/HSS e XMSS — NIST SP 800-208)
+//
+// Diferença fundamental para todo o resto do benchmark: a chave privada é
+// CONSUMIDA. Cada Sign avança um contador interno e o esquema perde segurança
+// se o mesmo índice for reusado — por isso o wolfSSL só assina através de
+// callbacks que persistem o estado. Como o bench não precisa sobreviver a
+// reboot, a "memória não-volátil" aqui é um buffer em RAM: gravar em flash a
+// cada assinatura somaria I/O de LittleFS dentro da janela cronometrada.
+//
+// Orçamento: H10 ⇒ 2^10 = 1024 assinaturas por chave. O plano de N em
+// bench_pqc.cpp mantém n_sign*9 + tail abaixo disso (ver plan_for).
+// ============================================================
+#ifdef PQC_EXPLORE
+struct StatefulPrivCtx {
+  unsigned char *buf;
+  word32 len;
+};
+
+static int lms_write_key_cb(const byte *priv, word32 privSz, void *context)
+{
+  StatefulPrivCtx *ctx = (StatefulPrivCtx *)context;
+  if (ctx == NULL || ctx->buf == NULL || privSz > ctx->len) {
+    return WC_LMS_RC_BAD_ARG;
+  }
+  memcpy(ctx->buf, priv, privSz);
+  return WC_LMS_RC_SAVED_TO_NV_MEMORY;
+}
+
+static int lms_read_key_cb(byte *priv, word32 privSz, void *context)
+{
+  StatefulPrivCtx *ctx = (StatefulPrivCtx *)context;
+  if (ctx == NULL || ctx->buf == NULL || privSz > ctx->len) {
+    return WC_LMS_RC_BAD_ARG;
+  }
+  memcpy(priv, ctx->buf, privSz);
+  return WC_LMS_RC_READ_TO_MEMORY;
+}
+
+static enum wc_XmssRc xmss_write_key_cb(const byte *priv, word32 privSz, void *context)
+{
+  StatefulPrivCtx *ctx = (StatefulPrivCtx *)context;
+  if (ctx == NULL || ctx->buf == NULL || privSz > ctx->len) {
+    return WC_XMSS_RC_BAD_ARG;
+  }
+  memcpy(ctx->buf, priv, privSz);
+  return WC_XMSS_RC_SAVED_TO_NV_MEMORY;
+}
+
+static enum wc_XmssRc xmss_read_key_cb(byte *priv, word32 privSz, void *context)
+{
+  StatefulPrivCtx *ctx = (StatefulPrivCtx *)context;
+  if (ctx == NULL || ctx->buf == NULL || privSz > ctx->len) {
+    return WC_XMSS_RC_BAD_ARG;
+  }
+  memcpy(priv, ctx->buf, privSz);
+  return WC_XMSS_RC_READ_TO_MEMORY;
+}
+
+// Contexto estático: os callbacks do wolfSSL não carregam o `this` do módulo.
+static StatefulPrivCtx g_stateful_ctx = { NULL, 0 };
+
+bool WolfsslModule::is_stateful_hash_based(Algorithms a)
+{
+  return a == Algorithms::LMS_L1_H10_W4 || a == Algorithms::XMSS_SHA2_10_256;
+}
+#else
+// Sem PQC_EXPLORE o wolfSSL é compilado sem LMS/XMSS: os tipos LmsKey/XmssKey
+// não existem. O predicado vira constante falsa e todos os blocos abaixo
+// somem, deixando o firmware da tese byte-a-byte como antes.
+bool WolfsslModule::is_stateful_hash_based(Algorithms a) { (void)a; return false; }
+#endif  // PQC_EXPLORE
 // ============================================================
 // CORREÇÕES PARA WolfsslModule.cpp
 // ============================================================
@@ -29,9 +102,69 @@ int WolfsslModule::init(Algorithms algorithm, Hashes hash, size_t length_of_shak
     return ret;
   }
 
+#ifdef PQC_EXPLORE
+  memset(&wolf_lms_key, 0, sizeof(LmsKey));
+  memset(&wolf_xmss_key, 0, sizeof(XmssKey));
+  stateful_priv = NULL;
+  stateful_priv_sz = 0;
+  stateful_key_ready = false;
+#endif
+
   // CORREÇÃO: Remover medição de memória do init
   // Não medir memória aqui - será medido no main
   unsigned long start_time = esp_timer_get_time() / 1000;
+
+#ifdef PQC_EXPLORE
+  // ── LMS/XMSS: init + parâmetros + callbacks de estado ──
+  // Precisa vir ANTES do switch de curvas: o fluxo ECC/EdDSA não se aplica.
+  if (is_stateful_hash_based(algorithm))
+  {
+    word32 priv_len = 0;
+
+    if (algorithm == Algorithms::LMS_L1_H10_W4)
+    {
+      ret = wc_LmsKey_Init(&wolf_lms_key, NULL, INVALID_DEVID);
+      if (ret != 0) { commons.log_error("wc_LmsKey_Init"); return ret; }
+      // L1_H10_W4: 1 nível, altura 10 (1024 assinaturas), Winternitz 4.
+      ret = wc_LmsKey_SetLmsParm(&wolf_lms_key, WC_LMS_PARM_L1_H10_W4);
+      if (ret != 0) { commons.log_error("wc_LmsKey_SetLmsParm"); return ret; }
+      ret = wc_LmsKey_GetPrivLen(&wolf_lms_key, &priv_len);
+      if (ret != 0) { commons.log_error("wc_LmsKey_GetPrivLen"); return ret; }
+    }
+    else
+    {
+      ret = wc_XmssKey_Init(&wolf_xmss_key, NULL, INVALID_DEVID);
+      if (ret != 0) { commons.log_error("wc_XmssKey_Init"); return ret; }
+      // Altura 10 ⇒ 1024 assinaturas, mesmo orçamento do LMS acima.
+      ret = wc_XmssKey_SetParamStr(&wolf_xmss_key, "XMSS-SHA2_10_256");
+      if (ret != 0) { commons.log_error("wc_XmssKey_SetParamStr"); return ret; }
+      ret = wc_XmssKey_GetPrivLen(&wolf_xmss_key, &priv_len);
+      if (ret != 0) { commons.log_error("wc_XmssKey_GetPrivLen"); return ret; }
+    }
+
+    stateful_priv = (unsigned char *)calloc(1, priv_len);
+    if (stateful_priv == NULL) { commons.log_error("calloc stateful_priv"); return -1; }
+    stateful_priv_sz     = priv_len;
+    g_stateful_ctx.buf   = stateful_priv;
+    g_stateful_ctx.len   = priv_len;
+
+    if (algorithm == Algorithms::LMS_L1_H10_W4)
+    {
+      wc_LmsKey_SetWriteCb(&wolf_lms_key, lms_write_key_cb);
+      wc_LmsKey_SetReadCb(&wolf_lms_key, lms_read_key_cb);
+      wc_LmsKey_SetContext(&wolf_lms_key, &g_stateful_ctx);
+    }
+    else
+    {
+      wc_XmssKey_SetWriteCb(&wolf_xmss_key, xmss_write_key_cb);
+      wc_XmssKey_SetReadCb(&wolf_xmss_key, xmss_read_key_cb);
+      wc_XmssKey_SetContext(&wolf_xmss_key, &g_stateful_ctx);
+    }
+
+    ESP_LOGD(TAG, "stateful hash-based init ok (priv=%u B)", (unsigned)priv_len);
+    return 0;
+  }
+#endif  // PQC_EXPLORE
 
   switch (commons.get_chosen_algorithm())
   {
@@ -86,6 +219,28 @@ int WolfsslModule::init(Algorithms algorithm, Hashes hash, size_t length_of_shak
 int WolfsslModule::gen_keys()
 {
   int ret;
+
+#ifdef PQC_EXPLORE
+  // LMS/XMSS: MakeKey constrói a árvore de Merkle INTEIRA (2^h chaves OTS),
+  // por isso é ordens de grandeza mais caro que um keygen de curva elíptica.
+  if (is_stateful_hash_based(commons.get_chosen_algorithm()))
+  {
+    if (commons.get_chosen_algorithm() == Algorithms::LMS_L1_H10_W4)
+    {
+      ret = wc_LmsKey_MakeKey(&wolf_lms_key, &rng);
+      if (ret != 0) { commons.log_error("wc_LmsKey_MakeKey"); return ret; }
+    }
+    else
+    {
+      ret = wc_XmssKey_MakeKey(&wolf_xmss_key, &rng);
+      if (ret != 0) { commons.log_error("wc_XmssKey_MakeKey"); return ret; }
+    }
+    stateful_key_ready = true;
+    commons.log_success("gen_keys");
+    return 0;
+  }
+#endif
+
   int curve_id = get_ecc_curve_id();
   int key_size = get_key_size(curve_id);
 
@@ -156,6 +311,40 @@ int WolfsslModule::sign(const unsigned char *message, size_t message_length,
                         unsigned char *signature, size_t *signature_length)
 {
   int ret;
+
+#ifdef PQC_EXPLORE
+  // LMS/XMSS assinam a MENSAGEM CRUA (hasheiam internamente, como o PQC do
+  // liboqs) — não passar pelo hash_message() do fluxo ECDSA/RSA.
+  if (is_stateful_hash_based(commons.get_chosen_algorithm()))
+  {
+    if (!stateful_key_ready) { commons.log_error("sign sem chave stateful"); return -1; }
+    word32 sig_sz = (word32)*signature_length;
+
+    if (commons.get_chosen_algorithm() == Algorithms::LMS_L1_H10_W4)
+    {
+      // Orçamento finito: sem isto, o esgotamento vira um erro genérico
+      // difícil de diagnosticar no log do bench.
+      if (wc_LmsKey_SigsLeft(&wolf_lms_key) <= 0) {
+        commons.log_error("LMS: orcamento de assinaturas ESGOTADO (2^h)");
+        return -1;
+      }
+      ret = wc_LmsKey_Sign(&wolf_lms_key, signature, &sig_sz, message, (int)message_length);
+      if (ret != 0) { commons.log_error("wc_LmsKey_Sign"); return ret; }
+    }
+    else
+    {
+      if (wc_XmssKey_SigsLeft(&wolf_xmss_key) <= 0) {
+        commons.log_error("XMSS: orcamento de assinaturas ESGOTADO (2^h)");
+        return -1;
+      }
+      ret = wc_XmssKey_Sign(&wolf_xmss_key, signature, &sig_sz, message, (int)message_length);
+      if (ret != 0) { commons.log_error("wc_XmssKey_Sign"); return ret; }
+    }
+    *signature_length = sig_sz;
+    return 0;
+  }
+#endif
+
   byte *hash = NULL;
   size_t hash_length = 0;
   bool needs_hash = true;
@@ -245,6 +434,26 @@ int WolfsslModule::verify(const unsigned char *message, size_t message_length,
                           unsigned char *signature, size_t signature_length)
 {
   int ret;
+
+#ifdef PQC_EXPLORE
+  if (is_stateful_hash_based(commons.get_chosen_algorithm()))
+  {
+    if (commons.get_chosen_algorithm() == Algorithms::LMS_L1_H10_W4)
+    {
+      ret = wc_LmsKey_Verify(&wolf_lms_key, signature, (word32)signature_length,
+                             message, (int)message_length);
+    }
+    else
+    {
+      ret = wc_XmssKey_Verify(&wolf_xmss_key, signature, (word32)signature_length,
+                              message, (int)message_length);
+    }
+    // ret != 0 aqui é resultado legítimo quando o bench testa REJEIÇÃO
+    // (assinatura adulterada de propósito) — não logar como erro.
+    return ret;
+  }
+#endif
+
   byte *hash = NULL;
   size_t hash_length = 0;
   bool needs_hash = true;
@@ -346,6 +555,26 @@ int WolfsslModule::verify(const unsigned char *message, size_t message_length,
 }
 void WolfsslModule::close()
 {
+#ifdef PQC_EXPLORE
+  if (is_stateful_hash_based(commons.get_chosen_algorithm()))
+  {
+    if (commons.get_chosen_algorithm() == Algorithms::LMS_L1_H10_W4) {
+      wc_LmsKey_Free(&wolf_lms_key);
+    } else {
+      wc_XmssKey_Free(&wolf_xmss_key);
+    }
+    if (stateful_priv != NULL) { free(stateful_priv); stateful_priv = NULL; }
+    stateful_priv_sz   = 0;
+    stateful_key_ready = false;
+    g_stateful_ctx.buf = NULL;
+    g_stateful_ctx.len = 0;
+    wc_FreeRng(&rng);
+    wolfCrypt_Cleanup();
+    ESP_LOGI(TAG, "> wolfssl closed (stateful hash-based).");
+    return;
+  }
+#endif
+
   wolfCrypt_Cleanup();
   wc_FreeRng(&rng);
   if (commons.get_chosen_algorithm() == Algorithms::RSA)
@@ -414,6 +643,12 @@ int WolfsslModule::get_ecc_curve_id()
 
 size_t WolfsslModule::get_private_key_size()
 {
+#ifdef PQC_EXPLORE
+  if (is_stateful_hash_based(commons.get_chosen_algorithm())) {
+    return (size_t)stateful_priv_sz;
+  }
+#endif
+
   if (commons.get_chosen_algorithm() == Algorithms::EDDSA_25519)
   {
     return ED25519_KEY_SIZE;
@@ -451,11 +686,37 @@ int WolfsslModule::hash_message(const unsigned char *message, size_t message_len
 
 size_t WolfsslModule::get_public_key_size()
 {
+#ifdef PQC_EXPLORE
+  if (is_stateful_hash_based(commons.get_chosen_algorithm()))
+  {
+    word32 len = 0;
+    if (commons.get_chosen_algorithm() == Algorithms::LMS_L1_H10_W4) {
+      wc_LmsKey_GetPubLen(&wolf_lms_key, &len);
+    } else {
+      wc_XmssKey_GetPubLen(&wolf_xmss_key, &len);
+    }
+    return (size_t)len;
+  }
+#endif
+
   return get_key_size(get_ecc_curve_id());
 }
 
 int WolfsslModule::get_signature_size()
 {
+#ifdef PQC_EXPLORE
+  if (is_stateful_hash_based(commons.get_chosen_algorithm()))
+  {
+    word32 len = 0;
+    if (commons.get_chosen_algorithm() == Algorithms::LMS_L1_H10_W4) {
+      wc_LmsKey_GetSigLen(&wolf_lms_key, &len);
+    } else {
+      wc_XmssKey_GetSigLen(&wolf_xmss_key, &len);
+    }
+    return (int)len;
+  }
+#endif
+
   if (commons.get_chosen_algorithm() == EDDSA_25519)
   {
     return ED25519_SIG_SIZE;

@@ -62,6 +62,22 @@ enum Algorithms
   SLH_DSA_SHAKE_192S,
   SLH_DSA_SHAKE_256F,
   SLH_DSA_SHAKE_256S,
+  // ── 3ª rodada NIST (onramp de assinaturas) — multivariadas ──
+  // MAYO (Nível 1: MAYO_1/MAYO_2; Nível 3: MAYO_3; Nível 5: MAYO_5)
+  MAYO_1,
+  MAYO_2,
+  MAYO_3,
+  MAYO_5,
+  // SNOVA (Nível 1)
+  SNOVA_24_5_4,
+  SNOVA_25_8_3,
+  // UOV — só a variante pkc_skc cabe na RAM do C6 (ver oqsconfig.h)
+  UOV_OV_IP_PKC_SKC,
+  // ── Hash-based COM ESTADO — NIST SP 800-208 (backend wolfSSL) ──
+  // Orçamento FINITO de assinaturas por chave (2^h). H10 = 1024, o que cobre
+  // o bench (n_sign x 9 tamanhos) com folga. Ver plan_for() em bench_pqc.cpp.
+  LMS_L1_H10_W4,
+  XMSS_SHA2_10_256,
 };
 
 enum Hashes

@@ -39,6 +39,10 @@ __pycache__/
 managed_components/
 # Build directories
 build/
+# perfis do modo exploratorio (make pqc-explore* / pqc-explore-uov):
+# diretorios de build separados p/ nao contaminar o sdkconfig da tese
+build_explore/
+build_uov/
 
 # VS Code settings
 .vscode/

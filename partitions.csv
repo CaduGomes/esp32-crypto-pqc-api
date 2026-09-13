@@ -1,5 +1,12 @@
 # Name,   Type, SubType, Offset,  Size, Flags
+# app 1344K -> 1792K (07/set/2026): o modo exploratório (PQC_EXPLORE=1) soma
+# MAYO/SNOVA/UOV + LMS/XMSS ao liboqs e o binário fechou em 1343,5K — 544 bytes
+# de folga. O espaço veio da partição littlefs, que está RESERVADA MAS SEM USO
+# (init_littlefs() segue comentado em CryptoAPI::init); 128K bastam para
+# reativá-la depois. Flash do C6 configurado em 2MB; layout novo termina em
+# 1984K, com folga. O build da tese (sem PQC_EXPLORE) não ganha código novo
+# (só +256 B de tabela de switch — ver comentário no CMakeLists.txt da raiz).
 nvs,      data, nvs,     ,        0x6000,
 phy_init, data, phy,     ,        0x1000,
-factory,  app,  factory, ,        1344K,
-littlefs, data, spiffs,  ,        512K,
+factory,  app,  factory, ,        1792K,
+littlefs, data, spiffs,  ,        128K,

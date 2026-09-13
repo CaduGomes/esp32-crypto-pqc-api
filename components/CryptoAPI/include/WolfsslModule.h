@@ -9,6 +9,12 @@
 #include <wolfssl/wolfcrypt/ed448.h>
 #include <wolfssl/wolfcrypt/asn_public.h>
 #include "CryptoApiCommons.h"
+#ifdef PQC_EXPLORE
+#include <wolfssl/wolfcrypt/lms.h>
+#include <wolfssl/wolfcrypt/wc_lms.h>
+#include <wolfssl/wolfcrypt/xmss.h>
+#include <wolfssl/wolfcrypt/wc_xmss.h>
+#endif
 #include "ICryptoModule.h"
 
 #define MY_ED25519_KEY_SIZE 32
@@ -53,6 +59,21 @@ private:
   ecc_key wolf_ecc_key;
   ed448_key wolf_ed448_key;
   unsigned int rsa_key_size;
+
+  // ── Estado das assinaturas hash-based COM ESTADO (SP 800-208) ──
+  // A chave privada MUTA a cada assinatura; o wolfSSL exige callbacks de
+  // persistência. Aqui a "NV memory" é um buffer em RAM (stateful_priv):
+  // o bench não precisa sobreviver a reboot, e gravar em flash a cada Sign
+  // contaminaria a medição de tempo com I/O de LittleFS.
+#ifdef PQC_EXPLORE
+  LmsKey  wolf_lms_key;
+  XmssKey wolf_xmss_key;
+  unsigned char *stateful_priv;
+  word32 stateful_priv_sz;
+  bool stateful_key_ready;
+#endif
+
+  bool is_stateful_hash_based(Algorithms a);
 
   int get_key_size(int curve_id);
   int get_ecc_curve_id();

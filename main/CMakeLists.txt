@@ -53,6 +53,13 @@ else()
                            INCLUDE_DIRS ".")
 endif()
 
+# Modo exploratório: PQC_EXPLORE=1 troca pqc_configs[] pelo conjunto
+# fora-do-escopo-da-tese (multivariadas da 3ª rodada + eixos do SPHINCS+).
+if(DEFINED ENV{PQC_EXPLORE})
+    message(STATUS "PQC_EXPLORE ativado: configs exploratórias (multivariadas + SPHINCS+)")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQC_EXPLORE=1)
+endif()
+
 # Modo rápido: FAST_BENCH=1 idf.py build
 if(DEFINED ENV{FAST_BENCH})
     message(STATUS "FAST_BENCH ativado: iterações e configs reduzidos")
@@ -71,7 +78,7 @@ endif()
 #                                     1000 (~2h) for proibitivo na bancada
 # Guard NOT STREQUAL "": `export VAR` no Makefile exporta a var VAZIA quando não
 # definida, e DEFINED ENV{} aceitaria o vazio (gerando -DN_XXX= e quebrando o build).
-foreach(_n N_DETERMINISTIC N_SIGN_SWEEP N_SIGN_TAIL N_KEYGEN_STOCH)
+foreach(_n N_DETERMINISTIC N_SIGN_SWEEP N_SIGN_TAIL N_KEYGEN_STOCH N_SLOW_SIGN N_STATEFUL_KEYGEN)
     if(DEFINED ENV{${_n}} AND NOT "$ENV{${_n}}" STREQUAL "")
         message(STATUS "${_n}=$ENV{${_n}} (override do N estratificado)")
         target_compile_definitions(${COMPONENT_LIB} PRIVATE ${_n}=$ENV{${_n}})

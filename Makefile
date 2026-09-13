@@ -13,10 +13,10 @@ _IDF = . $(IDF_DIR)/export.sh > /dev/null 2>&1
 #   RNG da liboqs (ver components/CryptoAPI): PQC_RNG_SEED (20260623) LIBOQS_HW_RNG
 # Ex.: make pqc-report N_KEYGEN_STOCH=300        # Falcon KeyGen mais curto (~37min)
 #      make pqc-report N_SIGN_TAIL=1000 PQC_RNG_SEED=42
-export N_DETERMINISTIC N_SIGN_SWEEP N_SIGN_TAIL N_KEYGEN_STOCH PQC_RNG_SEED LIBOQS_HW_RNG
+export PQC_EXPLORE_PART N_DETERMINISTIC N_SIGN_SWEEP N_SIGN_TAIL N_KEYGEN_STOCH N_SLOW_SIGN N_STATEFUL_KEYGEN PQC_RNG_SEED LIBOQS_HW_RNG
 
 .PHONY: all bench fast-bench build flash fast-build fast-flash capture power monitor clean help \
-        pqc-bench pqc-fast-bench pqc-build pqc-fast-build pqc-flash pqc-fast-flash pqc-report
+        pqc-bench pqc-fast-bench pqc-build pqc-fast-build pqc-flash pqc-fast-flash pqc-report comparativo
 
 ## Alvo padrão: compila, grava e captura resultados
 all: bench
@@ -101,6 +101,56 @@ pqc-fast-bench: pqc-fast-flash
 pqc-build:
 	@PQC_BENCH=1 $(_IDF) && PQC_BENCH=1 idf.py reconfigure build
 
+# ── Modo exploratório (fora do escopo da tese) ──────────────────────────────
+# Multivariadas da 3ª rodada (MAYO/SNOVA/UOV) + eixos de comparação do SPHINCS+.
+# 'reconfigure' é obrigatório ao alternar de/para este modo (ver gotcha do cache).
+# Build separado (build_explore/ + sdkconfig.explore) para não mexer nas
+# condições de memória do firmware da tese — ver sdkconfig.explore.
+# Efeito colateral bom: some o gotcha de alternar FAST_BENCH no mesmo cache.
+_EXPLORE_ENV = PQC_BENCH=1 PQC_EXPLORE=1
+_EXPLORE_ARGS = -B build_explore -DSDKCONFIG=build_explore/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.explore"
+
+pqc-explore-build:
+	@$(_EXPLORE_ENV) $(_IDF) && $(_EXPLORE_ENV) idf.py $(_EXPLORE_ARGS) reconfigure build
+
+pqc-explore-flash: pqc-explore-build
+	@$(_EXPLORE_ENV) $(_IDF) && $(_EXPLORE_ENV) idf.py $(_EXPLORE_ARGS) -p $(PORT_C6) flash
+
+# ── Explore quebrado em duas execuções (limita perda por brownout) ──────────
+# p1 (~2,4 h): SPHINCS+ x3 + MAYO x2   |   p2 (~3,0 h): SNOVA x2 + LMS + XMSS
+# Cada parte gera seu próprio run em resultados_energia/. Ver a nota sobre o
+# CTR_DRBG em bench_pqc.cpp antes de comparar com runs não-quebrados.
+pqc-explore-p1:
+	@$(_EXPLORE_ENV) PQC_EXPLORE_PART=1 $(_IDF) && $(_EXPLORE_ENV) PQC_EXPLORE_PART=1 \
+	  idf.py $(_EXPLORE_ARGS) -p $(PORT_C6) reconfigure build flash
+	@python3 bench_energia.py $(PORT_C6) $(PORT_INA)
+
+pqc-explore-p2:
+	@$(_EXPLORE_ENV) PQC_EXPLORE_PART=2 $(_IDF) && $(_EXPLORE_ENV) PQC_EXPLORE_PART=2 \
+	  idf.py $(_EXPLORE_ARGS) -p $(PORT_C6) reconfigure build flash
+	@python3 bench_energia.py $(PORT_C6) $(PORT_INA)
+
+pqc-explore: pqc-explore-flash
+	@echo "== captura conjunta (bench + INA226), reset por software =="
+	@python3 bench_energia.py $(PORT_C6) $(PORT_INA)
+	@python3 gerar_relatorio.py
+
+# ── Perfil UOV isolado ──────────────────────────────────────────────────────
+_UOV_ENV = PQC_BENCH=1 PQC_EXPLORE=1 PQC_EXPLORE_UOV=1
+_UOV_ARGS = -B build_uov -DSDKCONFIG=build_uov/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.explore-uov"
+
+pqc-explore-uov:
+	@$(_UOV_ENV) $(_IDF) && $(_UOV_ENV) idf.py $(_UOV_ARGS) -p $(PORT_C6) reconfigure build flash
+	@python3 bench_energia.py $(PORT_C6) $(PORT_INA)
+
+pqc-explore-uov-fast:
+	@$(_UOV_ENV) FAST_BENCH=1 $(_IDF) && $(_UOV_ENV) FAST_BENCH=1 idf.py $(_UOV_ARGS) -p $(PORT_C6) reconfigure build flash
+	@python3 bench_energia.py $(PORT_C6) $(PORT_INA)
+
+pqc-explore-fast:
+	@$(_EXPLORE_ENV) FAST_BENCH=1 $(_IDF) && $(_EXPLORE_ENV) FAST_BENCH=1 idf.py $(_EXPLORE_ARGS) -p $(PORT_C6) reconfigure build flash
+	@python3 bench_energia.py $(PORT_C6) $(PORT_INA)
+
 pqc-fast-build:
 	@PQC_BENCH=1 FAST_BENCH=1 $(_IDF) && PQC_BENCH=1 FAST_BENCH=1 idf.py reconfigure build
 
@@ -145,6 +195,10 @@ capture:
 power:
 	@$(PYTHON) salva_logs.py $(PORT_INA)
 
+## Página HTML comparativa de todas as assinaturas (capturas definitivas, sem hardware)
+comparativo:
+	@$(PYTHON) gerar_comparativo.py
+
 ## Monitor serial (debug — sair com Ctrl+])
 monitor:
 	@$(_IDF) && idf.py -p $(PORT_C6) monitor
@@ -183,6 +237,7 @@ help:
 	@echo "  make capture      — capturar (C6 já gravado, press reset)"
 	@echo "  make power        — capturar potência INA226 ($(PORT_INA))"
 	@echo "  make monitor      — monitor serial"
+	@echo "  make comparativo  — página HTML com todas as assinaturas (docs/)"
 	@echo "  make clean        — limpar build"
 	@echo ""
 	@echo "  Portas: PORT_C6=$(PORT_C6)  PORT_INA=$(PORT_INA)"

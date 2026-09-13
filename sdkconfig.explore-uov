@@ -1,0 +1,9 @@
+# Perfil UOV isolado. UOV-ov_Ip_pkc_skc expande a chave privada (237.896 B) no
+# Sign e a PÚBLICA (278.464 B) no Verify, ambas no HEAP via -D_MALLOC_ (sem a
+# flag elas iriam para a stack e nada caberia).
+#
+# MEDIDO 07/set/2026: com 96 KB de stack o Verify falhava em 0,2 ms — malloc
+# nulo, roundtrip 0/9. RAM total para alocação dinâmica: 433 KB. Com 48 KB de
+# stack sobram ~385 KB, contra os 278 KB da pk_t + 43,5 KB da cpk. O pico de
+# stack medido do próprio UOV é 17,6 KB, então 48 KB é folgado.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=49152
