@@ -1,0 +1,4 @@
+[submodule "components/liboqs"]
+	path = components/liboqs
+	url = git@github.com:CaduGomes/liboqs-esp32.git
+	branch = main
