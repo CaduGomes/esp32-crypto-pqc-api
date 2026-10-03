@@ -238,6 +238,39 @@ Config,Operation,StringSize,Type,Iteration,Time_us,HeapUsed,StackUsed
 
 These scripts can be used to process benchmark output files and generate summaries/visualizations.
 
+## Data and analysis for the JISA paper
+
+The raw measurements and the analysis scripts behind the paper "Measured Time, Energy and Memory Cost of
+Post-Quantum Digital Signatures on a RISC-V IoT SoC..." are in this repository. The scripts, their generated outputs
+(tables, CSVs, LaTeX snippets, figures), the per-message-size results and the full description of the energy method are in
+[`analysis/`](analysis/README.md). Every script runs from the repository root, for example:
+
+```bash
+uv run --with pandas --with numpy --with scipy --with matplotlib --with tabulate python analysis/b3_b6_reanalise.py
+```
+
+Runs that back the paper (raw files in `resultados_energia/`, one set of `_c6.csv`, `_c6.log`, `_ina.csv`, `_marks.csv` per campaign):
+
+| campaign ID | content | used for |
+|---|---|---|
+| `energia_20260624_085939` | main PQC campaign (ML-DSA-44/65/87, Falcon-512/1024, SPHINCS+-128f), 9 message sizes, INA226 series | time, energy, memory, classical and lifetime tables, figures, per-size results |
+| `energia_20260623_124610` | classical baseline (RSA-2048, ECDSA P-256 with three libraries, Ed25519) | classical comparison, classical energy |
+| `energia_20260907_162949valido` | exploratory run (SLH-DSA, SPHINCS+-128s, MAYO, SNOVA, LMS, XMSS), valid part | SLH-DSA result (table row and comparison with SPHINCS+), stability and hash-slope checks |
+| `energia_20260912_151758` | exploratory phase 1 (SPHINCS+-128f/128s, SLH-DSA-128f, MAYO-1/2) | repeats the SLH-DSA measurement of 07/09 (nearly identical values); stability cross-check, no paper number |
+| `energia_20260912_174847` | exploratory phase 2 (SNOVA, LMS, XMSS) | LMS/XMSS result |
+| `energia_20260913_110109` | exploratory phase 3 (UOV) | hash-slope check |
+
+Additional runs read only by the stability and inventory checks: `energia_20260614_173534`, `energia_20260614_180035`,
+`energia_20260614_183203`, `energia_20260614_185421`, `energia_20260623_165323` (all in `resultados_energia/`),
+`resultados_c6/c6_20260604_*`, `c6_20260614_162921`, `c6_20260623_133357`, and the Flash footprint in
+`resultados_footprint/footprint_20260623_130547.*`. The inventory of every campaign (date, configurations, N, build, voltage,
+idle power, use in the paper) is in `analysis/out/inventario_resumo.md` and in the inventory section of `analysis/README.md`.
+
+Note: the paper's tables use the 256-byte values computed by the scripts in `analysis/`, not the pipeline summaries. For the
+main PQC campaign, `energia_20260624_085939_resultado.csv` and `_relatorio.md` come from the current `analyze_energia.py` and
+`gerar_relatorio.py`; `energia_20260624_085939_resultado_tese.csv` and `_relatorio_tese.md` are the earlier (thesis) versions,
+with the mean time pooled over all rows. See `analysis/README.md` for the difference.
+
 ## Project Structure
 
 ```text

@@ -1,0 +1,5 @@
+Config,text,rodata,data,bss,flash_total,flash_incremental
+baseline,,,,,744744,0
+ml_dsa_44,,,,,849064,104320
+falcon_512,,,,,900756,156012
+sphincs_sha2_128f_simple,,,,,809140,64396
