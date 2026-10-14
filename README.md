@@ -60,6 +60,14 @@ The project provides a unified API (`CryptoAPI`) to execute the same benchmark f
 
 ## Setup
 
+### 0. Clone with the liboqs submodule
+
+```bash
+git clone --recursive git@github.com:CaduGomes/esp32-crypto-pqc-api.git
+# or, in an existing clone:
+git submodule update --init --recursive
+```
+
 ### 1. Install ESP-IDF
 
 Follow the official documentation:
