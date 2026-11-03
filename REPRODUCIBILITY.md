@@ -1,7 +1,7 @@
 # Ambiente de reprodução e backend criptográfico
 
 > Fecha **T9** (fixar o ambiente exato) e **T3** (qual backend de *hash* a liboqs
-> usa nesta build) do `melhorias_testes_proxima_execucao.md`. Todos os valores aqui
+> usa nesta build) do `tcc/arquivo/melhorias_testes_proxima_execucao.md`. Todos os valores aqui
 > foram **verificados** no repositório/submódulo, não estimados.
 > Atualizado em 2026-06-22.
 
