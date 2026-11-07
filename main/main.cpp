@@ -113,6 +113,42 @@ static inline void end_measurement(MemoryMeasurement* m) {
 }
 
 // ============================================================
+// AUTO-TESTE DE CALIBRAÇÃO DA MEDIÇÃO DE STACK
+// Mesmo teste do bench_pqc.cpp: consome um buffer de tamanho conhecido e mede
+// com o mesmo mecanismo. Se vier ~4× maior, o "* 4" regrediu. noinline, volatile
+// e a escrita byte a byte impedem o compilador de eliminar o buffer; o valor
+// 0x5A difere do fill 0xA5, então o watermark para em buf[0].
+// ============================================================
+#define CALIB_BUF_BYTES 40000u
+
+static void __attribute__((noinline)) calib_consume_stack(MemoryMeasurement *m) {
+    volatile uint8_t buf[CALIB_BUF_BYTES];
+    for (size_t i = 0; i < CALIB_BUF_BYTES; i++) buf[i] = 0x5Au;
+    __asm__ __volatile__("" :: "r"(buf) : "memory");
+    // Mede o HWM no ponto mais profundo, antes do frame ser desempilhado.
+    m->stack_hwm_after = uxTaskGetStackHighWaterMark(NULL);
+}
+
+static void run_stack_calibration() {
+    MemoryMeasurement m;
+    start_measurement(&m);          // repinta região livre + lê HWM antes
+    calib_consume_stack(&m);        // consome CALIB_BUF_BYTES e lê HWM depois
+    heap_caps_monitor_local_minimum_free_size_stop();  // fecha o monitor aberto no start
+    size_t medido = (m.stack_hwm_before > m.stack_hwm_after)
+                  ? (size_t)(m.stack_hwm_before - m.stack_hwm_after) : 0;
+    int delta = (int)medido - (int)CALIB_BUF_BYTES;
+    ESP_LOGI(TAG, "##CALIB## buf_esperado_bytes=%u stack_medido_bytes=%zu overhead_frame_bytes=%d razao_x100=%d",
+             (unsigned)CALIB_BUF_BYTES, medido, delta,
+             (int)((medido * 100ULL) / CALIB_BUF_BYTES));
+    // ±8 KB separa com folga o caso correto (~40 KB) do bug de unidade (~160 KB).
+    int erro_abs = delta < 0 ? -delta : delta;
+    if (erro_abs <= 8192)
+        ESP_LOGI(TAG, "##CALIB## RESULTADO=OK (medido ~ esperado; unidade em bytes)");
+    else
+        ESP_LOGE(TAG, "##CALIB## RESULTADO=FALHA (esperava ~%u B; bug de unidade?)", (unsigned)CALIB_BUF_BYTES);
+}
+
+// ============================================================
 // ESTRUTURAS DE MÉTRICAS
 // ============================================================
 typedef struct {
@@ -659,6 +695,9 @@ extern "C" void app_main(void) {
     ESP_LOGI(TAG, "  ESP32C6 Crypto Benchmark v2.2 - MEMORY CORRECTED    ");
     ESP_LOGI(TAG, "=======================================================");
     ESP_LOGI(TAG, "Heap inicial: %lu bytes", heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    // Confirma a unidade da pilha antes de qualquer medição.
+    run_stack_calibration();
+
     ESP_LOGI(TAG, "Iniciando em 5 segundos...");
     
     vTaskDelay(pdMS_TO_TICKS(5000));
