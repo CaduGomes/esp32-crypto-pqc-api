@@ -2,6 +2,8 @@
 
 Autorizada pelo autor em 07/11/2026 como exceção única à decisão de 05/10/2026 (sem novas coletas).
 
+**Concluída em 07/11/2026:** `resultados_energia/energia_20261107_171354`. Não repetir. O branch citado abaixo já foi incorporado ao `main`.
+
 **Objetivo:** medir diretamente a pilha de RSA-2048, ECDSA P-256 e Ed25519. A campanha de
 23/06 (`energia_20260623_124610`) não tem o auto-teste `##CALIB##`, e o artigo e o TCC dividem a
 pilha dela por 4 por inferência.
