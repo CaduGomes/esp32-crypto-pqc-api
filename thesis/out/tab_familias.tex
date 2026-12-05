@@ -1,0 +1,28 @@
+% Gerado por graficos/gerar_tabelas_apendice.py a partir de c5_familias.csv. Não editar à mão.
+\begin{table}[htb]
+    \centering
+    \caption{Outras famílias e variantes da categoria~1 (exploratório): tamanhos, tempo a 256~B, memória e energia da assinatura.}
+    \label{tab:familias}
+    \footnotesize
+    \setlength{\tabcolsep}{2pt}
+    \begin{tabular}{lrrrrrrrrrr}
+        \toprule
+        \textbf{Esquema} & \textbf{Assin.} & \textbf{Ch.\ púb.} & \textbf{KeyGen} & \textbf{Sign} & \textbf{Máx.} & \textbf{Verify} & \textbf{\emph{Heap}} & \textbf{Pilha} & \multicolumn{2}{c}{\textbf{$E_\text{Sign}$ (mJ)}} \\
+        & (B) & (B) & (ms) & (ms) & (ms) & (ms) & (KiB) & (KiB) & total & líq. \\
+        \midrule
+        MAYO-1 & 454 & 1420 & 271,6 & 472,8 & 472,9 & 251,0 & 2,2 & 209,0 & 65,0 & 24,0 \\
+        MAYO-2 & 186 & 4912 & 255,7 & 342,8 & 342,8 & 154,6 & 5,6 & 277,2 & 47,2 & 17,4 \\
+        SNOVA-24-5-4 & 248 & 1016 & 729,8 & 2124 & 4847 & 2162 & 1,8 & 263,0 & 288,1 & 103,0 \\
+        SNOVA-25-8-3 & 165 & 2320 & 1009 & 1619 & 3889 & 985,6 & 3,1 & 192,5 & 218,3 & 77,2 \\
+        UOV-Ip-pkc-skc & 128 & 43576 & 3216 & 2181 & 2239 & 327,5 & 275,7 & 17,2 & 311,0 & 115,0 \\
+        \midrule
+        LMS (H10, W4) & 2512 & 60 & 80372 & 124,8 & 2554 & 39,5 & 4,2 & 0,6 & 17,0 & 6,1 \\
+        XMSS-SHA2\_10\_256 & 2500 & 68 & 345694 & 1198 & 2197 & 192,7 & 13,9 & 0,7 & 162,7 & 58,3 \\
+        \midrule
+        SLH-DSA-SHA2-128f & 17088 & 32 & 131,6 & 3084 & 3084 & 190,9 & 0,2 & 3,9 & 421,9 & 154,6 \\
+        SPHINCS\textsuperscript{+}-128s & 7856 & 32 & 15367 & 116810 & 116810 & 119,4 & 0,3 & 3,2 & 15785 & 5658 \\
+        \bottomrule
+    \end{tabular}
+    \par\smallskip
+    \fonte{Elaborada pelo autor (campanhas exploratórias; valores indicativos). Energia líquida descontado o repouso de cada campanha. Chave pública do LMS e do XMSS pelos parâmetros (RFC~8554 e RFC~8391).}
+\end{table}
