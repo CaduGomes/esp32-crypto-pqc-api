@@ -1,7 +1,7 @@
 # Ambiente de reprodução e backend criptográfico
 
 > Fecha **T9** (fixar o ambiente exato) e **T3** (qual backend de *hash* a liboqs
-> usa nesta build) do `tcc/arquivo/melhorias_testes_proxima_execucao.md`. Todos os valores aqui
+> usa nesta build) do plano de testes interno do TCC (`tcc/arquivo/melhorias_testes_proxima_execucao.md`, não publicado). Todos os valores aqui
 > foram **verificados** no repositório/submódulo, não estimados.
 > Atualizado em 2026-06-22.
 
@@ -13,7 +13,7 @@
 | **ESP-IDF** | `v5.5.1` (`~/esp/v5.5.1/esp-idf`) | `IDF_DIR` no `Makefile`; `idf.py --version` |
 | **Toolchain** | RISC-V `riscv32-esp-elf-gcc` (do ESP-IDF v5.5.1) | `riscv32-esp-elf-gcc --version` dentro do shell IDF |
 | **SoC** | ESP32-C6 (RISC-V), CPU **160 MHz**, XTAL 40 MHz | `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=160`, `CONFIG_XTAL_FREQ=40` |
-| **Repositório** | `git@github.com:CaduGomes/esp32-crypto-pqc-api.git` | `git remote -v` |
+| **Repositório** | `https://github.com/CaduGomes/esp32-crypto-pqc-api.git` | `git remote -v` |
 
 > ⚠️ **Correção para a tese:** o manuscrito registra "liboqs 0.12.0-dev". O submódulo
 > efetivamente compilado é **0.15.0** (commit `97f6b86`). Atualizar a citação no Cap. 3.
